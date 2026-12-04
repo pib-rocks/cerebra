@@ -46,6 +46,7 @@ import {
     transportRequest,
 } from "src/app/shared/types/channel-router";
 import {VoiceAssistantState} from "src/app/shared/types/voice-assistant-state";
+import {VoiceTurnTraceEvent} from "src/app/shared/types/voice-status";
 import {createServiceSpy} from "src/app/shared/testing/create-service-spy";
 import {RosService} from "src/app/shared/services/ros-service/ros.service";
 
@@ -79,6 +80,7 @@ describe("ChatWindowDeepChatComponent", () => {
         [key: string]: unknown;
     };
     let voiceStateSubject: BehaviorSubject<VoiceAssistantState>;
+    let turnTraceSubject: Subject<VoiceTurnTraceEvent | null>;
     let connectionStatusSubject: BehaviorSubject<boolean>;
 
     const chatId = "chat-id";
@@ -137,6 +139,7 @@ describe("ChatWindowDeepChatComponent", () => {
             turnedOn: false,
             chatId: "",
         });
+        turnTraceSubject = new Subject<VoiceTurnTraceEvent | null>();
         const assistantModelsSubject = new BehaviorSubject<AssistantModel[]>(
             [],
         );
@@ -145,6 +148,7 @@ describe("ChatWindowDeepChatComponent", () => {
             ["getPersonality", "voiceAssistantHealth"],
             {
                 voiceAssistantStateObservable: voiceStateSubject.asObservable(),
+                turnTraceObservable: turnTraceSubject.asObservable(),
                 assistantModelsSubject,
             },
         );
@@ -1783,6 +1787,63 @@ describe("ChatWindowDeepChatComponent", () => {
         expect(signals.onResponse).toHaveBeenCalledOnceWith({
             text: expected,
         });
+    });
+
+    it("resolves pending spinner with an error when turn_state=failed arrives for the active chat (PR-2364)", () => {
+        const signals = {onResponse: jasmine.createSpy("onResponse")};
+        mockDeepChat.connect!.handler(
+            {messages: [{role: "user", text: "Hallo"}]},
+            signals,
+        );
+
+        turnTraceSubject.next({
+            stage: "turn_state",
+            ts_ms: 1,
+            source: "chat",
+            chat_id: chatId,
+            detail: {
+                turn_id: "abc12345",
+                state: "failed",
+                reason: "No keys are available for provider gemini.",
+            },
+        });
+        turnTraceSubject.next({
+            stage: "turn_state",
+            ts_ms: 2,
+            source: "chat",
+            chat_id: chatId,
+            detail: {
+                turn_id: "abc12345",
+                state: "failed",
+                reason: "duplicate",
+            },
+        });
+
+        expect(signals.onResponse).toHaveBeenCalledOnceWith({
+            error: "No keys are available for provider gemini.",
+        });
+    });
+
+    it("ignores turn_state=failed events for other chats (PR-2364)", () => {
+        const signals = {onResponse: jasmine.createSpy("onResponse")};
+        mockDeepChat.connect!.handler(
+            {messages: [{role: "user", text: "Hallo"}]},
+            signals,
+        );
+
+        turnTraceSubject.next({
+            stage: "turn_state",
+            ts_ms: 1,
+            source: "chat",
+            chat_id: "other-chat-id",
+            detail: {
+                turn_id: "abc12345",
+                state: "failed",
+                reason: "other failure",
+            },
+        });
+
+        expect(signals.onResponse).not.toHaveBeenCalled();
     });
 });
 
