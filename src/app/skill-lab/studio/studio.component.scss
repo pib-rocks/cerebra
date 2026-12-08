@@ -1,0 +1,222 @@
+@import "../skill-lab";
+
+.grow {
+    flex: 1 1 460px;
+}
+
+.sl-row.tight {
+    gap: 14px;
+
+    .grow {
+        flex: 1 1 220px;
+    }
+}
+
+.mt {
+    margin-top: 20px;
+}
+
+// detected pib version: read-only, same height as the inputs next to it
+.sl-detected {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    background-color: $sl-inset;
+    border-left: 3px solid $sl-good-dot;
+
+    .name {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    &.warn {
+        border-left-color: $sl-warn;
+    }
+}
+
+.hint {
+    flex: 1 1 240px;
+}
+
+.howmade {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    li {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        padding: 10px 12px;
+        background-color: rgba(4, 25, 57, 0.6);
+    }
+
+    .num {
+        flex: 0 0 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid $blue-color;
+        font-weight: 600;
+
+        &.claude {
+            border-color: $pink-color;
+        }
+    }
+
+    .body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .title {
+        font-weight: 600;
+
+        .sl-badge {
+            margin-left: 6px;
+            padding: 2px 8px;
+            font-size: 12px;
+        }
+    }
+}
+
+.block-group {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    h3 {
+        margin: 0;
+        font-size: 15px;
+    }
+}
+
+.recent-name {
+    color: $white-color;
+    text-decoration: none;
+
+    &:hover {
+        color: #4fb8ef;
+    }
+}
+
+.recent-status {
+    font-size: 14px;
+}
+
+// "Show pib the object": scan, photos, a saved scan
+.sl-object {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background-color: $sl-inset;
+    border-left: 3px solid $sl-link;
+
+    .head {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .small {
+        font-size: 14px;
+    }
+
+    .sl-actions {
+        margin: 0;
+    }
+
+    .file {
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+
+        input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        &.off {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+
+    select {
+        min-height: 44px;
+        padding: 6px 10px;
+        background-color: $sl-deep;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: $white-color;
+    }
+}
+
+.scan-card {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+
+    img {
+        width: 96px;
+        height: 72px;
+        object-fit: cover;
+
+        &.drawn {
+            object-fit: contain;
+        }
+    }
+
+    .grow {
+        flex: 1 1 auto;
+    }
+
+    p {
+        margin: 2px 0 0;
+    }
+}
+
+.thumbs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    li {
+        position: relative;
+    }
+
+    img {
+        width: 96px;
+        height: 72px;
+        object-fit: cover;
+        display: block;
+    }
+
+    button {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        background: rgba(4, 25, 57, 0.85);
+        color: $white-color;
+        cursor: pointer;
+    }
+}

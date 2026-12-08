@@ -1,0 +1,146 @@
+@if (ui(); as ui) {
+<div class="sl-row">
+    <section
+        class="sl-panel picture"
+        aria-labelledby="sl-scan-h">
+        <div class="sl-panel-head">
+            <h2 id="sl-scan-h">{{ ui.studio.scan.heading }}</h2>
+            <span
+                class="sl-badge"
+                [class.warn]="simulated()"
+                [class.fixed]="!simulated()"
+                data-test="TXT_ScanSource"
+                >{{ simulated() ? ui.studio.scan.simulated_badge :
+                ui.studio.scan.camera_badge }}</span
+            >
+        </div>
+        <p class="sl-dim">{{ ui.studio.scan.intro }}</p>
+        <div class="frame">
+            @if (frameUrl(); as f) {
+            <img
+                [src]="f"
+                alt="pib's camera picture with the object outlined" />
+            } @else {
+            <span
+                class="sl-spinner"
+                aria-hidden="true"></span>
+            }
+        </div>
+    </section>
+    <section
+        class="sl-panel side"
+        aria-live="polite">
+        @if (st(); as s) {
+        <ol class="sl-steps">
+            @for (k of s.steps; track k; let i = $index) {
+            <li
+                [class.done]="i < stepIndex() || s.step === 'done'"
+                [class.current]="i === stepIndex()">
+                {{ i + 1 }} · {{ ui.studio.scan.steps[k] ?? k }}
+            </li>
+            }
+        </ol>
+        <p
+            class="msg"
+            data-test="TXT_ScanMessage">
+            {{ s.message }}
+        </p>
+        @if (s.warning) {
+        <p class="sl-note warn">{{ s.warning }}</p>
+        }
+        <div class="sl-progress">
+            <div [style.width.%]="progress()"></div>
+        </div>
+        <table class="nums">
+            @if (s.plane) {
+            <tr>
+                <td>Camera above the table</td>
+                <td>
+                    {{ (s.plane.height_m * 100).toFixed(1) }} cm, tilted {{
+                    s.plane.tilt_deg.toFixed(0) }}°
+                </td>
+            </tr>
+            }
+            <tr>
+                <td>Views saved</td>
+                <td>{{ s.views }} of {{ s.views_needed }}</td>
+            </tr>
+            @if (s.live; as l) {
+            <tr>
+                <td>Now ({{ l.shape }})</td>
+                <td>
+                    height {{ mm(l.height) }} · {{ l.shape === "cylinder" ? "⌀ "
+                    + mm(l.diameter) : l.length + " × " + l.width + " mm" }}
+                </td>
+            </tr>
+            }
+        </table>
+        @if (s.step === "done" && s.result; as r) {
+        <div class="sl-note good result">
+            <b>{{ s.name }}</b> · {{ r.shape }} · @if (r["length_m"]) { {{
+            r["length_m"] }} × {{ r["width_m"] }} × {{ r["height_m"] }} mm }
+            @else if (r["diameter_m"]) { ⌀ {{ r["diameter_m"] }} mm, height {{
+            r["height_m"] }} mm }
+        </div>
+        <div class="sl-actions">
+            <button
+                type="button"
+                class="sl-btn"
+                data-test="BTN_UseScan"
+                (click)="use()">
+                {{ ui.studio.scan.use_button }}
+            </button>
+            <button
+                type="button"
+                class="sl-btn secondary"
+                (click)="act('restart')">
+                {{ ui.studio.scan.restart_button }}
+            </button>
+        </div>
+        } @else {
+        <div class="sl-actions">
+            <button
+                type="button"
+                class="sl-btn small"
+                (click)="act('capture')">
+                {{ ui.studio.scan.capture_button }}
+            </button>
+            <button
+                type="button"
+                class="sl-btn secondary small"
+                [disabled]="!s.views"
+                (click)="act('retake')">
+                {{ ui.studio.scan.undo_button }}
+            </button>
+            <button
+                type="button"
+                class="sl-btn secondary small"
+                [disabled]="s.views < 2"
+                (click)="act('finish')">
+                {{ ui.studio.scan.finish_button }}
+            </button>
+            @if (s.step === "noise") {
+            <button
+                type="button"
+                class="sl-btn secondary small"
+                (click)="act('skip')">
+                {{ ui.studio.scan.skip_button }}
+            </button>
+            }
+        </div>
+        } } @if (error(); as e) {
+        <p
+            class="sl-error"
+            role="alert">
+            {{ e }}
+        </p>
+        }
+        <button
+            type="button"
+            class="sl-link"
+            (click)="back()">
+            {{ ui.studio.scan.back_button }}
+        </button>
+    </section>
+</div>
+}

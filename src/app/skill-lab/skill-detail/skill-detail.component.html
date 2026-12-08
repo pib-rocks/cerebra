@@ -1,0 +1,720 @@
+@if (notFound()) {
+<section class="sl-panel">
+    <h2>This skill does not exist (any more)</h2>
+    <a
+        class="sl-link"
+        routerLink="/skill-lab/studio"
+        >Back to the Studio</a
+    >
+</section>
+} @else if (ui(); as ui) {
+<ol
+    class="sl-steps"
+    aria-label="Progress">
+    @for (step of ui.progress_steps; track step.id; let i = $index) {
+    <li
+        [class.done]="stepDone(i)"
+        [class.current]="i === current()"
+        [class.clickable]="i > 0 && i <= reached()"
+        (click)="goTo(i)">
+        @if (stepDone(i)) {
+        <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M5 12l5 5 9-10"></path>
+        </svg>
+        } {{ i + 1 }} · {{ step.label }}
+    </li>
+    }
+</ol>
+
+@if (error(); as err) {
+<p
+    class="sl-error mt"
+    role="alert">
+    {{ err }}
+</p>
+} @if (doc(); as d) { @if (skillProblem(d, store.statusLabel(d.status).label);
+as p) {
+<p
+    class="sl-note mt"
+    [class.bad]="p.tone === 'bad'"
+    [class.warn]="p.tone === 'warn'"
+    role="alert"
+    data-test="TXT_SkillProblem">
+    <strong>{{ p.title }}:</strong> {{ p.text }}
+</p>
+}
+<!-- ======================= 2 · plan and teacher program ======================= -->
+@if (view() === "plan") {
+<div class="sl-row mt">
+    <section
+        class="sl-panel half"
+        aria-labelledby="sl-plan">
+        <div class="sl-panel-head">
+            <h2 id="sl-plan">Plan · {{ d.plan?.name ?? d.name }}</h2>
+            @if (d.plan) {
+            <span
+                class="sl-badge"
+                [class]="feasibleTone(d.plan.feasible)"
+                >Feasible: {{ d.plan.feasible }}</span
+            >
+            <span class="sl-badge claude"
+                >Claude · plan.json · format checked</span
+            >
+            }
+        </div>
+        <app-skill-lab-object-photos
+            [skillId]="d.id"
+            [request]="d.request" />
+        @if (!d.plan) { @if (planFailedText(d); as failedText) {
+        <p
+            class="sl-note bad"
+            data-test="TXT_PlanFailed">
+            {{ failedText }}
+        </p>
+        } @else {
+        <p class="sl-text">
+            <span
+                class="sl-spinner"
+                aria-hidden="true"></span>
+            Claude is writing the plan…
+        </p>
+        }
+        <p class="sl-dim">Request: {{ d.request.ask }}</p>
+        } @else {
+        <p class="sl-text lead">{{ d.plan.feasibility_note }}</p>
+        @if (d.plan.reuses?.length) {
+        <p class="sl-dim">Reuses: {{ d.plan.reuses!.join(" · ") }}</p>
+        }
+        <h3>Phases</h3>
+        <ol class="phases">
+            @for (ph of d.plan.phases; track $index) {
+            <li>
+                <b>{{ ph.name }}</b> · {{ ph.teacher_does }} @if (ph.check) {
+                <span class="sl-mute"> · check: {{ ph.check }}</span>
+                }
+            </li>
+            }
+        </ol>
+        <h3>The network sees</h3>
+        <ul class="sl-chips">
+            @for (x of d.plan.network_sees; track $index) {
+            <li>{{ x }}</li>
+            }
+        </ul>
+        <h3>Changes every run</h3>
+        <ul class="sl-chips">
+            @for (x of d.plan.randomize; track $index) {
+            <li>{{ x }}</li>
+            }
+        </ul>
+        <h3>Success test</h3>
+        <p class="sl-text">{{ d.plan.success_test }}</p>
+        @if (d.plan.risks.length) {
+        <h3>Risk</h3>
+        @for (r of d.plan.risks; track $index) {
+        <p class="sl-text">{{ r }}</p>
+        } } @if (d.plan.needs_new_blocks.length) {
+        <p class="sl-note warn">
+            Needs building blocks that do not exist yet: {{
+            d.plan.needs_new_blocks.join(", ") }}. A developer adds them once
+            (Docs › Building blocks).
+        </p>
+        } }
+    </section>
+
+    <div class="sl-col half">
+        @if (previewUrl() || previewJob()) {
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-try"
+            data-test="PANEL_QuickTry">
+            <div class="sl-panel-head">
+                <h2 id="sl-try">Quick try in the twin</h2>
+                @if (previewUrl() && !previewJob()) {
+                <button
+                    type="button"
+                    class="sl-btn secondary small"
+                    data-test="BTN_QuickTryAgain"
+                    [disabled]="acting() === 'preview'"
+                    (click)="tryPreview()">
+                    Try again
+                </button>
+                }
+            </div>
+            @if (previewUrl(); as url) {
+            <app-replay-viewer
+                [replayUrl]="url"
+                [robotModelUrl]="ui.robot_model_url"
+                [config]="ui.viewer"
+                [compact]="true"></app-replay-viewer>
+            } @if (previewText(); as pt) {
+            <p
+                [class]="pt.tone === 'bad' ? 'sl-note bad' : pt.tone === 'dim' ? 'sl-dim' : 'sl-text'"
+                data-test="TXT_QuickTry">
+                @if (previewJob() && !previewUrl()) {
+                <span
+                    class="sl-spinner"
+                    aria-hidden="true"></span>
+                } {{ pt.text }}
+            </p>
+            }
+        </section>
+        } @if (d.scene_info; as sc) {
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-table"
+            data-test="PANEL_Scene">
+            <div class="sl-panel-head">
+                <h2 id="sl-table">Table · {{ sc.label }}</h2>
+                @if (sc.generated) {
+                <span class="sl-badge claude"
+                    >Described by Claude · checked</span
+                >
+                } @else {
+                <span class="sl-badge">Built-in scene</span>
+                }
+            </div>
+            @if (sc.generated) {
+            <p class="sl-dim">
+                Built in the twin from the description. Positions, friction,
+                masses, servo flaws and camera errors change in every run.
+            </p>
+            }
+            <ul class="table-items">
+                @for (o of sceneObjects(sc); track o.id) {
+                <li>
+                    <span
+                        class="dot"
+                        aria-hidden="true"
+                        [style.background]="o.colour"></span>
+                    <b>{{ o.label }}</b>
+                    <span class="sl-mute sl-mono"> {{ o.id }}</span>
+                    · {{ o.text }}
+                </li>
+                }
+            </ul>
+            @if (scenePlaces(sc).length) {
+            <h3>Places</h3>
+            <ul class="sl-chips">
+                @for (p of scenePlaces(sc); track p.id) {
+                <li>
+                    {{ p.label }} <span class="sl-mute">({{ p.text }})</span>
+                </li>
+                }
+            </ul>
+            } @for (w of sc.warnings; track $index) {
+            <p
+                class="sl-note warn"
+                data-test="TXT_SceneWarning">
+                {{ w }}
+            </p>
+            } @if (!sc.training) {
+            <p class="sl-note warn">
+                Training is not wired for this table yet: the teacher can be
+                tested, not trained.
+            </p>
+            }
+        </section>
+        }
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-teacher">
+            <div class="sl-panel-head">
+                <h2 id="sl-teacher">Teacher program</h2>
+                <span class="sl-badge claude">Claude · teacher.json</span>
+            </div>
+            @if (!d.teacher) {
+            <p class="sl-dim">
+                @if (d.plan && d.status !== "failed") {
+                <span
+                    class="sl-spinner"
+                    aria-hidden="true"></span>
+                Claude is writing the teacher program… } @else { The teacher
+                program follows the plan. }
+            </p>
+            } @else {
+            <ol class="program">
+                @for (st of d.teacher.steps; track $index; let n = $index) {
+                <li>
+                    <span class="n">{{ n + 1 }}</span>
+                    <span class="block sl-mono">{{ st.block }}</span>
+                    <span class="params sl-mono">{{ stepParams(st) }}</span>
+                    @if (stepIssue(n + 1).length) {
+                    <span class="state tone-bad"
+                        >{{ stepIssue(n + 1)[0].message }}</span
+                    >
+                    } @else {
+                    <span class="state tone-good">block exists</span>
+                    }
+                </li>
+                }
+            </ol>
+            @if (d.check) {
+            <p
+                class="sl-note"
+                [class.good]="d.check.ok"
+                [class.bad]="!d.check.ok">
+                {{ d.check.summary }}
+            </p>
+            @for (i of programIssues(); track $index) {
+            <p class="sl-note bad">{{ i.message }}</p>
+            } }
+            <details class="json">
+                <summary>Show teacher.json</summary>
+                @if (!editing()) {
+                <pre class="sl-pre">{{ teacherJson() }}</pre>
+                <div class="sl-actions">
+                    <button
+                        type="button"
+                        class="sl-btn secondary small"
+                        (click)="startEdit()">
+                        Edit by hand
+                    </button>
+                    <span class="sl-dim"
+                        >Saved as a new file (teacher_edit…), checked by the
+                        interpreter.</span
+                    >
+                </div>
+                } @else {
+                <textarea
+                    class="edit sl-mono"
+                    rows="16"
+                    spellcheck="false"
+                    [ngModel]="teacherText()"
+                    (ngModelChange)="teacherText.set($event)"></textarea>
+                <div class="sl-actions">
+                    <button
+                        type="button"
+                        class="sl-btn small"
+                        [disabled]="acting() === 'save'"
+                        (click)="saveTeacher()">
+                        Check and save
+                    </button>
+                    <button
+                        type="button"
+                        class="sl-btn secondary small"
+                        (click)="editing.set(false)">
+                        Cancel
+                    </button>
+                </div>
+                }
+            </details>
+            }
+        </section>
+
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-estimate">
+            <h2 id="sl-estimate">Time on this machine</h2>
+            @if (estimate(); as e) {
+            <ul class="sl-tiles">
+                <li>
+                    <span class="k">Teacher test</span
+                    ><span class="v">{{ fmt(e.teacher_test_min) }}</span
+                    ><span class="s">{{ ui.test_layouts }} layouts</span>
+                </li>
+                <li>
+                    <span class="k">Demonstrations</span
+                    ><span class="v">{{ fmt(e.data_min) }}</span
+                    ><span class="s"
+                        >{{ e.layouts | number }} layouts · {{ e.workers }}
+                        workers</span
+                    >
+                </li>
+                <li>
+                    <span class="k">Training</span
+                    ><span class="v">{{ fmt(e.training_min) }}</span
+                    ><span
+                        class="s"
+                        data-test="TXT_TrainingEpochs"
+                        >{{ epochsText(e) ?? "as set in the template" }}</span
+                    >
+                </li>
+                <li>
+                    <span class="k">Tests</span
+                    ><span class="v">{{ fmt(e.tests_min) }}</span
+                    ><span class="s">{{ e.test_layouts }} new layouts</span>
+                </li>
+            </ul>
+            <p class="sl-dim">
+                Estimates come from a speed test the service runs on this
+                machine, not from Claude ({{ e.basis }}). @if (!measured()) {
+                <button
+                    type="button"
+                    class="sl-link"
+                    [disabled]="acting() === 'benchmark'"
+                    (click)="benchmark()">
+                    Measure this machine now
+                </button>
+                }
+            </p>
+            } @else {
+            <p class="sl-dim">
+                The estimate follows once the plan names a scene that can be
+                trained.
+            </p>
+            } @if (d.status === "needs_developer") {
+            <p class="sl-note warn">
+                This skill needs a building block that does not exist yet. A
+                developer adds it once; then the program can run.
+            </p>
+            }
+            <div class="sl-actions">
+                <button
+                    type="button"
+                    class="sl-btn"
+                    data-test="BTN_RunTeacherTest"
+                    [disabled]="!d.check?.ok || acting() === 'test' || !!testJob()"
+                    (click)="runTest()">
+                    {{ ui.studio.test_button }} · {{ ui.test_layouts }} layouts
+                </button>
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    (click)="changeRequest()">
+                    Change the request
+                </button>
+                @if (d.teacher_test) {
+                <button
+                    type="button"
+                    class="sl-link"
+                    (click)="chosenView.set('test')">
+                    See the last test run
+                </button>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+}
+
+<!-- ======================= 3 · test run ======================= -->
+@if (view() === "test") {
+<div class="sl-row mt">
+    <section
+        class="sl-panel wide"
+        aria-labelledby="sl-replay">
+        <div class="sl-panel-head">
+            <h2 id="sl-replay">
+                Teacher test run @if (layouts().length) { · layout {{
+                layoutIndex() + 1 }} of {{ layouts().length }} }
+            </h2>
+            <span class="sl-badge fixed"
+                >Recorded in MuJoCo · replayed with three.js</span
+            >
+        </div>
+        @if (testJob(); as j) {
+        <div class="running">
+            <div class="line">
+                <span
+                    ><span
+                        class="sl-spinner"
+                        aria-hidden="true"></span>
+                    {{ j.progress.message || (j.status === "queued" ? "Waiting
+                    for the twin" : "Running in the twin") }}</span
+                >
+                <span class="sl-dim">{{ jobFraction(j) }} %</span>
+            </div>
+            <div
+                class="sl-progress"
+                role="progressbar"
+                [attr.aria-valuenow]="jobFraction(j)"
+                aria-valuemin="0"
+                aria-valuemax="100">
+                <div [style.width.%]="jobFraction(j)"></div>
+            </div>
+        </div>
+        } @if (replayUrl(); as url) {
+        <app-replay-viewer
+            [replayUrl]="url"
+            [robotModelUrl]="ui.robot_model_url"
+            [config]="ui.viewer"></app-replay-viewer>
+        } @else if (!testJob()) {
+        <p class="sl-dim">No test run yet.</p>
+        }
+    </section>
+
+    <div class="sl-col narrow">
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-report">
+            <h2 id="sl-report">Test run report</h2>
+            @if (report(); as rep) {
+            <ul class="sl-list layouts">
+                @for (l of layouts(); track $index; let i = $index) {
+                <li
+                    [class.selected]="i === layoutIndex()"
+                    (click)="layoutIndex.set(i)">
+                    <span>Layout {{ i + 1 }}</span>
+                    @if (l.passed) {
+                    <span class="tone-good">passed</span>
+                    } @else {
+                    <span class="tone-bad">
+                        failed{{ l.failed_step ? " at step " + l.failed_step :
+                        "" }}
+                    </span>
+                    }
+                </li>
+                }
+            </ul>
+            <p
+                class="sl-note"
+                [class.good]="testPassed()"
+                [class.bad]="!testPassed()">
+                {{ rep.passed }} of {{ rep.total }} layouts passed{{
+                testPassed() ? " · the teacher is ready" : "" }}.
+            </p>
+            @if (firstFailure(); as f) {
+            <p class="sl-note bad">
+                Layout {{ f.index + 1 }}{{ f.step ? ", step " + f.step.step + "
+                (" + f.step.block + ")" : "" }}: {{ f.step?.reason ||
+                f.layout.reason }}
+            </p>
+            } } @for (r of fixRounds(); track r.round) {
+            <p class="sl-note claude">
+                <b>Claude, round {{ r.round }} of {{ ui.fix_rounds_max }}:</b>
+                {{ r.diagnosis }} @if (r.changes.length) { <br />Changed in
+                teacher.json: @for (c of r.changes; track $index; let last =
+                $last) { {{ changeText(c) }}{{ last ? "." : ";" }} } } @if
+                (r.give_up) { <br />Claude gave up: this needs a person. }
+            </p>
+            @if (r.result) {
+            <p
+                class="sl-note"
+                [class.good]="r.passed"
+                [class.bad]="!r.passed">
+                Rerun: {{ r.result }} layouts passed.
+            </p>
+            } }
+            <div class="sl-actions">
+                @if (canAskFix()) {
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    [disabled]="acting() === 'fix'"
+                    (click)="askFix()">
+                    Ask Claude to fix the parameters
+                </button>
+                }
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    [disabled]="!!testJob() || acting() === 'test' || !d.check?.ok"
+                    (click)="runTest()">
+                    Run the test again
+                </button>
+            </div>
+        </section>
+
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-start">
+            <h2 id="sl-start">Start training</h2>
+            <div class="sl-field">
+                <label for="sl-template">Training recipe</label>
+                <select
+                    id="sl-template"
+                    [ngModel]="template()"
+                    (ngModelChange)="setTemplate($event)">
+                    @for (t of ui.train_templates; track t.id) {
+                    <option [value]="t.id">{{ t.label }}</option>
+                    }
+                </select>
+            </div>
+            @if (estimate(); as e) {
+            <ul class="sl-list totals">
+                <li>
+                    <span>Demonstrations, about {{ e.layouts | number }}</span
+                    ><b>{{ fmt(e.data_min) }}</b>
+                </li>
+                <li>
+                    <span>Network training</span
+                    ><b>{{ fmt(e.training_min) }}</b>
+                </li>
+                <li>
+                    <span>Tests on new setups</span
+                    ><b>{{ fmt(e.tests_min) }}</b>
+                </li>
+                <li class="total">
+                    <span>Total on this machine</span
+                    ><b>{{ fmt(e.total_min) }}</b>
+                </li>
+                @if (e.training_epochs) {
+                <li data-test="TXT_EstimateEpochs">
+                    <span>Network training, {{ e.training_epochs }} epochs</span
+                    ><span class="sl-dim">{{ e.training_basis }}</span>
+                </li>
+                } @if (e.end_at) {
+                <li data-test="TXT_EstimateEnd">
+                    <span>Expected end if it starts now</span
+                    ><b>{{ e.end_at | date: "EEE HH:mm" }}</b>
+                </li>
+                } @if (e.early_total_min) {
+                <li data-test="TXT_EstimateEarly">
+                    <span>If it passes after the first step</span
+                    ><b>{{ fmt(e.early_total_min) }}</b>
+                </li>
+                }
+            </ul>
+            }
+            <p class="sl-dim">
+                Runs here, beside pib's own software: it uses only what pib
+                leaves free, and waits whenever a skill runs, the motors move or
+                pib needs its CPU or memory.
+            </p>
+            @if (!canTrain() && !trainRunning()) {
+            <p class="sl-note warn">
+                Training opens once the teacher passes the test run.
+            </p>
+            }
+            <div class="sl-actions">
+                <button
+                    type="button"
+                    class="sl-btn"
+                    data-test="BTN_StartTraining"
+                    [disabled]="!canTrain() || acting() === 'train'"
+                    (click)="startTraining()">
+                    {{ ui.studio.start_training_button }} · {{
+                    fmt(estimate()?.total_min).replace("~", "about ") }}
+                </button>
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    (click)="chosenView.set('plan')">
+                    Back to the plan
+                </button>
+                @if (!canTrain() && !trainRunning() && report()) {
+                <button
+                    type="button"
+                    class="sl-link"
+                    (click)="startTraining(true)">
+                    Start anyway
+                </button>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+}
+
+<!-- ======================= 4 / 5 · training and library ======================= -->
+@if (view() === "train") {
+<div class="sl-row mt">
+    <section
+        class="sl-panel wide"
+        aria-labelledby="sl-training">
+        <div class="sl-panel-head">
+            <h2 id="sl-training">{{ d.name }}</h2>
+            <span
+                class="sl-badge"
+                [class]="label().tone"
+                >{{ label().label }}</span
+            >
+        </div>
+        <ol class="pipeline">
+            @for (p of ui.queue.pipeline; track p.id; let i = $index) {
+            <li
+                [class.done]="i < pipelineIndex() || d.status === 'done'"
+                [class.current]="i === pipelineIndex() && d.status !== 'done'">
+                {{ p.label }}
+            </li>
+            }
+        </ol>
+        @if (trainJob(); as j) { @if (trainRunning() && d.status !== 'done') {
+        <div class="running">
+            <div class="line">
+                <span
+                    >{{ j.progress.message || j.progress.stage_label ||
+                    "Waiting" }}</span
+                >
+                <span class="sl-dim">{{ jobEta(j) }}</span>
+            </div>
+            <div
+                class="sl-progress"
+                role="progressbar"
+                [attr.aria-valuenow]="jobFraction(j)"
+                aria-valuemin="0"
+                aria-valuemax="100">
+                <div [style.width.%]="jobFraction(j)"></div>
+            </div>
+        </div>
+        } @if (j.status === "failed" || j.status === "interrupted") {
+        <p class="sl-note bad">{{ j.error || d.note }}</p>
+        } } @if (d.results?.tests; as t) {
+        <ul class="sl-tiles">
+            <li>
+                <span class="k">Tests on new layouts</span
+                ><span class="v">{{ t.passed }} of {{ t.layouts }}</span
+                ><span class="s"
+                    >{{ percent(t.rate) }} · 95 % interval {{ percent(t.ci95[0])
+                    }}–{{ percent(t.ci95[1]) }}</span
+                >
+            </li>
+            @if (d.results?.training; as tr) {
+            <li>
+                <span class="k">Network</span
+                ><span class="v">{{ tr.params | number }}</span
+                ><span class="s"
+                    >parameters · {{ tr.epochs | number: "1.0-1" }} epochs</span
+                >
+            </li>
+            } @if (d.results?.data; as da) {
+            <li>
+                <span class="k">Demonstrations</span
+                ><span class="v">{{ da.layouts | number }}</span
+                ><span class="s">layouts · {{ da.usable_new }} new usable</span>
+            </li>
+            }
+        </ul>
+        }
+        <div class="sl-actions">
+            @if (d.status === "done") {
+            <a
+                class="sl-btn"
+                [routerLink]="['/skill-lab', 'library']"
+                [queryParams]="{skill: d.id}"
+                >Open in the Library</a
+            >
+            }
+            <a
+                class="sl-btn secondary"
+                routerLink="/skill-lab/queue"
+                >Open the queue</a
+            >
+            <button
+                type="button"
+                class="sl-link"
+                (click)="chosenView.set('test')">
+                Back to the test run
+            </button>
+        </div>
+    </section>
+    <section
+        class="sl-panel narrow"
+        aria-labelledby="sl-history">
+        <h2 id="sl-history">History</h2>
+        <ul class="sl-list history">
+            @for (h of history(); track $index) {
+            <li>
+                <span
+                    >{{ h.status ? store.statusLabel(h.status).label : h.note
+                    }}</span
+                >
+                <span class="sl-dim">{{ h.at | date: "HH:mm" }}</span>
+            </li>
+            }
+        </ul>
+    </section>
+</div>
+} } @else {
+<p class="sl-dim mt">Loading…</p>
+} }

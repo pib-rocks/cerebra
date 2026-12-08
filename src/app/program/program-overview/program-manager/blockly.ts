@@ -382,6 +382,10 @@ export const toolbox: string = `<xml xmlns="http://www.w3.org/1999/xhtml" id="to
     <block type="play_pose_sequence"></block>
     <block type="motor_current"></block>
 </category>
+<category name="Learned skills" colour="330">
+    <block type="run_learned_skill"></block>
+    <block type="learned_skill_succeeds"></block>
+</category>
 <category name="Audio skills" colour="260">
     <block type="play_audio_from_speech">
         <value name="TEXT_INPUT">

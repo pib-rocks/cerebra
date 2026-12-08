@@ -1,0 +1,49 @@
+@import "../skill-lab";
+
+.picture {
+    flex: 1.6 1 560px;
+}
+
+.side {
+    flex: 1 1 320px;
+}
+
+.frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+    background-color: #000;
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+}
+
+.msg {
+    font-size: 19px;
+    font-weight: 600;
+    margin: 10px 0 6px;
+}
+
+.nums {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+
+    td {
+        padding: 5px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    td:last-child {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.result {
+    margin: 10px 0;
+}

@@ -1,0 +1,152 @@
+@if (ui(); as ui) {
+<div class="sl-row">
+    <section
+        class="skills"
+        aria-labelledby="sl-skills">
+        <h2 id="sl-skills">{{ ui.library.heading }}</h2>
+        @if (library().length === 0) {
+        <p class="sl-dim">
+            No trained skills yet. They appear here when a training finishes.
+        </p>
+        } @for (s of library(); track s.id) {
+        <article
+            class="sl-panel card"
+            [class.selected]="s.id === selectedId()"
+            (click)="s.id !== selectedId() && select(s.id)">
+            <h3>{{ s.name }}</h3>
+            @if (detailLine(s)) {
+            <p class="sl-dim">{{ detailLine(s) }}</p>
+            } @if (resultLine(s).text) {
+            <p [class]="'result ' + resultLine(s).tone">
+                {{ resultLine(s).text }}
+            </p>
+            } @if (s.available === "laptop_only") {
+            <p class="sl-mute small">{{ ui.library.laptop_only_note }}</p>
+            } @if (s.id === selectedId() && s.available === "ready") {
+            <div class="sl-actions">
+                <button
+                    type="button"
+                    class="sl-btn"
+                    data-test="BTN_RunInTwin"
+                    [disabled]="twinBusy()"
+                    (click)="runTwin(); $event.stopPropagation()">
+                    {{ ui.library.run_twin_button }}
+                </button>
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    data-test="BTN_RunOnPib"
+                    [disabled]="robotBusy() || !offer(s).offered"
+                    (click)="runRobot(); $event.stopPropagation()">
+                    {{ ui.library.run_robot_button }}{{ dryOnly() || dryRun() ?
+                    " · dry run" : "" }}
+                </button>
+            </div>
+            @if (!offer(s).offered && offer(s).reason) {
+            <p
+                class="sl-mute small"
+                data-test="TXT_RobotNotOffered">
+                {{ offer(s).reason }}
+            </p>
+            } }
+        </article>
+        }
+    </section>
+
+    <div class="sl-col main">
+        @if (error(); as err) {
+        <p class="sl-error">{{ err }}</p>
+        } @if (selected(); as s) {
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-twin">
+            <div class="sl-panel-head">
+                <h2 id="sl-twin">Run in the twin · {{ s.name }}</h2>
+                <span class="sl-badge fixed">{{ ui.library.twin_badge }}</span>
+            </div>
+            @if (twinJob(); as j) { @if (twinBusy()) {
+            <div class="running">
+                <div class="line">
+                    <span
+                        ><span
+                            class="sl-spinner"
+                            aria-hidden="true"></span>
+                        {{ j.progress.message || (j.status === "queued" ?
+                        "Waiting for the twin" : "Running in the twin") }}</span
+                    ><span class="sl-dim">{{ jobFraction(j) }} %</span>
+                </div>
+                <div class="sl-progress">
+                    <div [style.width.%]="jobFraction(j)"></div>
+                </div>
+            </div>
+            } @if (j.status === "failed") {
+            <p class="sl-note bad">{{ j.error }}</p>
+            } } @if (replayUrl(); as url) {
+            <p class="sl-dim">
+                Layout seed {{ twinReport()?.layouts?.[0]?.seed }} · {{
+                twinVerdict() }}
+            </p>
+            <app-replay-viewer
+                [replayUrl]="url"
+                [robotModelUrl]="ui.robot_model_url"
+                [config]="ui.viewer"
+                headCaption="What the network gets from the head camera"></app-replay-viewer>
+            <div class="sl-actions">
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    [disabled]="twinBusy() || !ready()"
+                    (click)="runTwin()">
+                    {{ ui.library.run_twin_again_button }}
+                </button>
+            </div>
+            } @else if (!twinBusy()) {
+            <p class="sl-dim">
+                @if (ready()) { No twin run of this skill yet. Press “{{
+                ui.library.run_twin_button }}”. } @else { {{
+                ui.library.laptop_only_note }} }
+            </p>
+            }
+        </section>
+
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-onpib">
+            <div class="sl-panel-head">
+                <h2 id="sl-onpib">{{ ui.library.robot_heading }}</h2>
+                @if (dryOnly()) {
+                <span class="sl-badge warn"
+                    >{{ ui.library.robot_dry_badge }}</span
+                >
+                }
+            </div>
+            <p class="sl-text">{{ ui.library.robot_text }}</p>
+            <label class="dry">
+                <input
+                    type="checkbox"
+                    [checked]="dryOnly() || dryRun()"
+                    [disabled]="dryOnly()"
+                    (change)="dryRun.set($any($event.target).checked)" />
+                {{ ui.library.run_robot_dry_hint }}
+            </label>
+            <pre class="sl-pre">{{ ui.library.robot_lines.join("\n") }}</pre>
+            @if (robotJob(); as j) {
+            <p
+                class="sl-note"
+                [class.info]="robotBusy()"
+                [class.good]="j.status === 'done'"
+                [class.bad]="j.status === 'failed'">
+                {{ j.title }} · {{ robotResult(j) }}
+            </p>
+            @for (w of robotDetails(j).warnings; track $index) {
+            <p class="sl-note warn">{{ w }}</p>
+            } @if (robotDetails(j).first; as first) {
+            <pre class="sl-pre">{{ first }}</pre>
+            } @if (j.log?.length) {
+            <pre class="sl-pre">{{ j.log!.join("\n") }}</pre>
+            } }
+        </section>
+        }
+    </div>
+</div>
+}

@@ -1,0 +1,85 @@
+<section
+    class="sl-panel"
+    aria-labelledby="sl-results">
+    <h2 id="sl-results">Results</h2>
+    @if (error(); as err) {
+    <p class="sl-error">{{ err }}</p>
+    } @if (data(); as d) {
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Skill</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Teacher test</th>
+                    <th scope="col">Tests on new layouts</th>
+                    <th scope="col">Network</th>
+                    <th scope="col">Last twin run</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (s of d.skills; track s.id) {
+                <tr>
+                    <td>
+                        <a
+                            [routerLink]="s.origin === 'studio' ? ['/skill-lab', 'studio', s.id] : ['/skill-lab', 'library']"
+                            [queryParams]="s.origin === 'studio' ? {} : {skill: s.id}"
+                            >{{ s.name }}</a
+                        >
+                        <span class="sl-mute origin"
+                            >{{ s.origin === "built-in" ? "built in" : "Studio"
+                            }}</span
+                        >
+                    </td>
+                    <td [class]="'tone-' + store.statusLabel(s.status).tone">
+                        {{ store.statusLabel(s.status).label }}
+                    </td>
+                    <td>{{ teacher(s) }}</td>
+                    <td>
+                        {{ tests(s) }} @if (interval(s)) {
+                        <div class="sl-mute small">{{ interval(s) }}</div>
+                        }
+                    </td>
+                    <td>
+                        @if (s.results?.training; as tr) { {{ tr.params | number
+                        }} parameters } @else { – }
+                    </td>
+                    <td>
+                        @if (s.results?.last_twin_run; as r) {
+                        <span [class]="r.passed ? 'tone-good' : 'tone-warn'"
+                            >{{ r.passed ? "success" : "not done" }}</span
+                        >
+                        <span class="sl-mute small"> · seed {{ r.seed }}</span>
+                        } @else { – }
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</section>
+
+<section
+    class="sl-panel mt"
+    aria-labelledby="sl-videos">
+    <h2 id="sl-videos">Videos</h2>
+    @if (data()?.videos?.length) {
+    <div class="videos">
+        @for (v of data()!.videos; track v) {
+        <figure>
+            <video
+                controls
+                preload="metadata"
+                [src]="videoUrl(v)"></video>
+            <figcaption>{{ v }}</figcaption>
+        </figure>
+        }
+    </div>
+    } @else {
+    <p class="sl-dim">
+        No videos on this machine. They come with the Skill Lab data
+        (assets/videos).
+    </p>
+    }
+</section>

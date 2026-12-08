@@ -51,6 +51,10 @@ export const IMPORT_PIB_SDK_IMU = "from pib_sdk.features.imu import IMU";
 export const IMPORT_PIB_SDK_MODELS = "from pib_sdk import Models";
 export const IMPORT_MATH = "import math";
 export const IMPORT_URLPARSE = "from urllib.parse import urlparse";
+export const IMPORT_JSON = "import json";
+export const IMPORT_URLLIB_REQUEST = "import urllib.request";
+export const IMPORT_URLLIB_PARSE = "import urllib.parse";
+export const IMPORT_URLLIB_ERROR = "import urllib.error";
 export const IMPORT_PLAY_AUDIO_FROM_SPREECH =
     "from datatypes.srv import PlayAudioFromSpeech";
 export const IMPORT_PLAY_AUDIO_FROM_FILE =

@@ -1,0 +1,180 @@
+<div class="stage-wrap">
+    <div
+        #stage
+        class="stage"
+        data-test="CANVAS_SkillReplay"></div>
+    @if (overlay(); as label) {
+    <span class="overlay">{{ label }}</span>
+    } @if (pinLegend(); as legend) {
+    <span
+        class="pin-legend"
+        data-test="TXT_ReplayPinLegend"
+        ><span
+            class="pin"
+            aria-hidden="true"></span
+        >{{ legend }}</span
+    >
+    } @if (readoutRows(); as ro) {
+    <dl
+        class="readout"
+        data-test="PANEL_ReplayReadout">
+        @for (r of ro.dist; track r.key) {
+        <div>
+            <dt>
+                <i
+                    class="swatch"
+                    [style.background-color]="r.color"></i
+                >{{ r.label }}
+            </dt>
+            <dd>{{ r.cm | number: "1.1-1" }} cm</dd>
+        </div>
+        } @for (r of ro.pos; track r.key) {
+        <div>
+            <dt>{{ r.label }}</dt>
+            <dd>
+                x {{ cm(r.xyz![0]) }} · y {{ cm(r.xyz![1]) }} · z {{
+                cm(r.xyz![2]) }} cm
+            </dd>
+        </div>
+        }
+    </dl>
+    } @if (hasHead() && view() === "free" && !compact()) {
+    <figure
+        class="inset"
+        [style.width.%]="(config()?.inset_width ?? 0.34) * 100">
+        <figcaption>{{ headCaption() }}</figcaption>
+    </figure>
+    } @if (loading(); as msg) {
+    <div class="state">
+        <span
+            class="spin"
+            aria-hidden="true"></span
+        >{{ msg }}
+    </div>
+    } @if (error(); as err) {
+    <div class="state error">{{ err }}</div>
+    }
+</div>
+@if (!compact()) {
+<div class="controls">
+    <button
+        type="button"
+        class="play"
+        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+        [disabled]="!replay()"
+        (click)="toggle()">
+        @if (playing()) {
+        <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round">
+            <path d="M8 5v14M16 5v14"></path>
+        </svg>
+        } @else {
+        <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor">
+            <path d="M7 4.5v15l13-7.5z"></path>
+        </svg>
+        }
+    </button>
+    <label
+        for="sl-scrub"
+        class="lbl"
+        >Time</label
+    >
+    <input
+        id="sl-scrub"
+        type="range"
+        min="0"
+        [max]="duration() * 10"
+        [value]="time() * 10"
+        [disabled]="!replay()"
+        (input)="onScrub($event)" />
+    <span class="clock"
+        >{{ time() | number: "1.1-1" }} s / {{ duration() | number: "1.1-1" }}
+        s</span
+    >
+    <label
+        for="sl-speed"
+        class="lbl"
+        >Speed</label
+    >
+    <select
+        id="sl-speed"
+        (change)="setSpeed($any($event.target).value)">
+        @for (s of speeds(); track s) {
+        <option
+            [value]="s"
+            [selected]="s === speed()">
+            {{ s }}×
+        </option>
+        }
+    </select>
+    <label
+        for="sl-view"
+        class="lbl"
+        >View</label
+    >
+    <select
+        id="sl-view"
+        (change)="setView($any($event.target).value)">
+        <option
+            value="free"
+            [selected]="view() === 'free'">
+            Free camera
+        </option>
+        @if (hasHead()) {
+        <option
+            value="head"
+            [selected]="view() === 'head'">
+            pib's head camera
+        </option>
+        }
+    </select>
+</div>
+@if (replay()) {
+<div
+    class="switches"
+    role="group"
+    aria-label="Show in the replay">
+    <span class="lbl">Show</span>
+    @for (d of toggleDefs(); track d.key) {
+    <button
+        type="button"
+        class="switch"
+        [attr.aria-pressed]="isOn(d.key)"
+        [title]="d.title"
+        [attr.data-test]="'BTN_ReplayShow_' + d.key"
+        (click)="flip(d.key)">
+        {{ d.label }}
+    </button>
+    }
+</div>
+} @if (toggles().graphs && hasJoints()) {
+<app-joint-graphs
+    [replay]="replay()"
+    [time]="time()"
+    (seek)="seekTo($event)" />
+} @if (steps().length) {
+<ol
+    class="step-chips"
+    aria-label="Teacher steps">
+    @for (s of steps(); track s.step) {
+    <li
+        [attr.data-state]="stepState(s)"
+        [title]="s.reason || s.block"
+        (click)="seekStep(s)">
+        {{ s.step }} {{ s.block }}
+    </li>
+    }
+</ol>
+} }

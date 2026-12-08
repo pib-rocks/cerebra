@@ -74,6 +74,54 @@ export const routes: Routes = [
             ),
     },
     {
+        path: "skill-lab",
+        loadComponent: () =>
+            import("./skill-lab/skill-lab.component").then(
+                (m) => m.SkillLabComponent,
+            ),
+        children: [
+            {path: "", redirectTo: "studio", pathMatch: "full"},
+            {
+                path: "studio",
+                loadComponent: () =>
+                    import("./skill-lab/studio/studio.component").then(
+                        (m) => m.StudioComponent,
+                    ),
+            },
+            {
+                path: "studio/:id",
+                loadComponent: () =>
+                    import(
+                        "./skill-lab/skill-detail/skill-detail.component"
+                    ).then((m) => m.SkillDetailComponent),
+            },
+            {
+                path: "queue",
+                loadComponent: () =>
+                    import("./skill-lab/queue/queue.component").then(
+                        (m) => m.QueueComponent,
+                    ),
+            },
+            {
+                path: "library",
+                loadComponent: () =>
+                    import("./skill-lab/library/library.component").then(
+                        (m) => m.LibraryComponent,
+                    ),
+            },
+            {
+                path: "scan",
+                loadComponent: () =>
+                    import(
+                        "./skill-lab/object-scan/object-scan.component"
+                    ).then((m) => m.ObjectScanComponent),
+            },
+            // Docs and Results + videos were removed from the tab; old links land in the Studio
+            {path: "docs", redirectTo: "studio"},
+            {path: "results", redirectTo: "studio"},
+        ],
+    },
+    {
         path: "system",
         loadComponent: () =>
             import("./system/system.component").then((m) => m.SystemComponent),

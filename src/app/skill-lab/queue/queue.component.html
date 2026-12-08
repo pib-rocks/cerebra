@@ -1,0 +1,170 @@
+@if (ui(); as ui) {
+<div class="sl-row">
+    <div class="sl-col wide">
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-running">
+            @if (running(); as j) {
+            <div class="sl-panel-head">
+                <h2 id="sl-running">{{ j.title }}</h2>
+                <span
+                    class="sl-badge"
+                    [class.busy]="j.status === 'running' && !pibBusy(j)"
+                    [class.warn]="j.status === 'paused' || !!pibBusy(j)"
+                    data-test="TXT_JobBadge"
+                    >{{ pibBusy(j)?.badge ?? (j.status === "paused" ?
+                    statusText(j) : j.progress.stage_label || statusText(j))
+                    }}</span
+                >
+            </div>
+            @if (pipelineIndex() >= 0) {
+            <ol class="pipeline">
+                @for (p of ui.queue.pipeline; track p.id; let i = $index) {
+                <li
+                    [class.done]="i < pipelineIndex()"
+                    [class.current]="i === pipelineIndex()">
+                    {{ p.label }}
+                </li>
+                }
+            </ol>
+            }
+            <div class="progress-block">
+                <div class="line">
+                    <span>{{ j.progress.message || "Starting" }}</span
+                    ><span class="sl-dim">{{ eta(j) }}</span>
+                </div>
+                @if (pibBusy(j); as busy) {
+                <p
+                    class="sl-note warn"
+                    data-test="TXT_PibBusy">
+                    {{ busy.line }}
+                </p>
+                } @if (coolingHint(j); as hint) {
+                <p
+                    class="sl-note warn"
+                    data-test="TXT_Cooling">
+                    {{ hint }}
+                </p>
+                } @else if (j.progress.thermal?.temp_c) {
+                <p
+                    class="sl-dim"
+                    data-test="TXT_CpuTemp">
+                    CPU {{ j.progress.thermal?.temp_c }} °C
+                </p>
+                }
+                <div
+                    class="sl-progress"
+                    role="progressbar"
+                    [attr.aria-valuenow]="fraction(j)"
+                    aria-valuemin="0"
+                    aria-valuemax="100">
+                    <div [style.width.%]="fraction(j)"></div>
+                </div>
+            </div>
+            @if (log().length) {
+            <pre class="sl-pre">{{ log().join("\n") }}</pre>
+            }
+            <div class="sl-actions">
+                @if (j.status === "running") {
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    [disabled]="acting() === j.id + 'pause'"
+                    (click)="action(j, 'pause')">
+                    Pause
+                </button>
+                } @else {
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    [disabled]="acting() === j.id + 'resume'"
+                    (click)="action(j, 'resume')">
+                    Resume
+                </button>
+                }
+                <button
+                    type="button"
+                    class="sl-btn danger"
+                    [disabled]="acting() === j.id + 'cancel'"
+                    (click)="action(j, 'cancel')">
+                    Stop
+                </button>
+                @if (j.skill_id) {
+                <a
+                    class="sl-link"
+                    [routerLink]="['/skill-lab', 'studio', j.skill_id]"
+                    >Open the skill</a
+                >
+                } @if (j.kind === "train") {
+                <a
+                    class="sl-link"
+                    routerLink="/skill-lab/library"
+                    >When it finishes: Library</a
+                >
+                }
+            </div>
+            } @else {
+            <h2 id="sl-running">Nothing running</h2>
+            <p class="sl-dim">
+                Start a teacher test or a training in the Studio; it shows up
+                here.
+            </p>
+            }
+        </section>
+
+        <section
+            class="sl-panel"
+            aria-labelledby="sl-others">
+            <h2 id="sl-others">{{ ui.queue.heading_waiting }}</h2>
+            @if (error(); as err) {
+            <p class="sl-error">{{ err }}</p>
+            } @if (others().length === 0) {
+            <p class="sl-dim">No other jobs.</p>
+            } @else {
+            <ul class="sl-list">
+                @for (j of others(); track j.id) {
+                <li>
+                    <span class="title">
+                        @if (j.skill_id) {
+                        <a [routerLink]="['/skill-lab', 'studio', j.skill_id]"
+                            >{{ j.title }}</a
+                        >
+                        } @else { {{ j.title }} }
+                        <span class="sl-mute when"
+                            >{{ j.created_at | date: "d MMM, HH:mm" }}</span
+                        >
+                    </span>
+                    <span class="right">
+                        <span [class]="tone(j)">{{ summary(j) }}</span>
+                        @if (j.status === "queued") {
+                        <button
+                            type="button"
+                            class="sl-link"
+                            (click)="action(j, 'cancel')">
+                            remove
+                        </button>
+                        }
+                    </span>
+                </li>
+                }
+            </ul>
+            }
+        </section>
+    </div>
+    <section
+        class="sl-panel narrow"
+        aria-labelledby="sl-rules">
+        <h2 id="sl-rules">{{ ui.queue.rules_heading }}</h2>
+        <ul class="rules">
+            @for (r of ui.queue.rules; track $index) {
+            <li>{{ r }}</li>
+            }
+        </ul>
+        <a
+            class="sl-btn secondary"
+            routerLink="/skill-lab/studio"
+            >Back to the Studio</a
+        >
+    </section>
+</div>
+}

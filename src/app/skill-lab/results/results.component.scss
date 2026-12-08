@@ -1,0 +1,69 @@
+@import "../skill-lab";
+
+.mt {
+    margin-top: 20px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+
+    th {
+        text-align: left;
+        font-weight: 600;
+        color: #c9d2de;
+        padding: 8px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    td {
+        padding: 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        vertical-align: top;
+
+        a {
+            color: $white-color;
+            text-decoration: none;
+
+            &:hover {
+                color: #4fb8ef;
+            }
+        }
+    }
+}
+
+.origin {
+    margin-left: 8px;
+    font-size: 12px;
+}
+
+.small {
+    font-size: 12px;
+}
+
+.videos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    figure {
+        flex: 1 1 320px;
+        margin: 0;
+    }
+
+    video {
+        width: 100%;
+        background-color: #000;
+    }
+
+    figcaption {
+        font-size: 13px;
+        color: #c9d2de;
+        padding-top: 4px;
+    }
+}

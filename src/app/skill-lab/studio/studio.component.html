@@ -1,0 +1,312 @@
+@if (ui(); as ui) {
+<div class="sl-row">
+    <section
+        class="sl-panel grow"
+        aria-labelledby="sl-newskill">
+        <h2 id="sl-newskill">{{ ui.studio.heading }}</h2>
+        <div class="sl-field">
+            <label for="sl-ask">{{ ui.studio.ask_label }}</label>
+            <textarea
+                id="sl-ask"
+                rows="3"
+                data-test="INP_SkillAsk"
+                [placeholder]="ui.studio.ask_example ?? ''"
+                [ngModel]="ask()"
+                (ngModelChange)="ask.set($event)"></textarea>
+        </div>
+        <div class="sl-row tight">
+            <div class="sl-field grow">
+                <label for="sl-objects">{{ ui.studio.objects_label }}</label>
+                <input
+                    id="sl-objects"
+                    type="text"
+                    [placeholder]="ui.studio.objects_example ?? ''"
+                    [ngModel]="objects()"
+                    (ngModelChange)="objects.set($event)" />
+            </div>
+            <div class="sl-field grow">
+                <span
+                    class="sl-label"
+                    id="sl-version-label"
+                    >{{ ui.studio.version_label }}</span
+                >
+                <div
+                    class="sl-detected"
+                    role="status"
+                    aria-labelledby="sl-version-label"
+                    data-test="TXT_SkillVersion"
+                    [class.warn]="detected() && !detected()!.supported">
+                    @if (detected(); as d) {
+                    <span class="name">{{ d.label }}</span>
+                    <span class="sl-dim">
+                        {{ d.variant }} · {{ d.source }}
+                    </span>
+                    } @else {
+                    <span class="sl-dim"
+                        >{{ ui.studio.version_detecting }}</span
+                    >
+                    }
+                </div>
+            </div>
+        </div>
+        <div
+            class="sl-object"
+            role="group"
+            aria-labelledby="sl-object-h">
+            <div class="head">
+                <span
+                    class="sl-label"
+                    id="sl-object-h"
+                    >{{ ui.studio.object_heading }}</span
+                >
+                <span class="sl-dim small">{{ ui.studio.object_hint }}</span>
+            </div>
+            <div class="sl-actions">
+                <button
+                    type="button"
+                    class="sl-btn secondary"
+                    data-test="BTN_ScanObject"
+                    (click)="scanObject()">
+                    {{ ui.studio.scan_button }}
+                </button>
+                <label
+                    class="sl-btn secondary file"
+                    [class.off]="photos().length >= photosMax()">
+                    {{ ui.studio.photos_button }}
+                    <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        multiple
+                        data-test="INP_ObjectPhotos"
+                        [disabled]="photos().length >= photosMax()"
+                        (change)="addPhotos($event)" />
+                </label>
+                <label
+                    class="sl-btn secondary file"
+                    [class.off]="meshBusy()">
+                    {{ meshBusy() ? (ui.studio.mesh_busy || "Measuring the
+                    model…") : (ui.studio.mesh_button || "Upload a 3D model") }}
+                    <input
+                        type="file"
+                        accept=".stl,.obj,.ply,.glb,.gltf,.off"
+                        data-test="INP_ObjectMesh"
+                        [disabled]="meshBusy()"
+                        (change)="addMesh($event)" />
+                </label>
+                <select
+                    [attr.aria-label]="ui.studio.mesh_units_label || 'Units of the 3D model'"
+                    data-test="SEL_MeshUnits"
+                    [ngModel]="meshUnits()"
+                    (ngModelChange)="meshUnits.set($event)">
+                    <option value="auto">
+                        {{ ui.studio.mesh_units_auto || "units: auto" }}
+                    </option>
+                    <option value="mm">mm</option>
+                    <option value="cm">cm</option>
+                    <option value="m">m</option>
+                </select>
+                @if (scans().length) {
+                <select
+                    aria-label="Objects"
+                    data-test="SEL_SavedScan"
+                    [ngModel]="scanId() ?? ''"
+                    (ngModelChange)="scanId.set($event || null)">
+                    <option value="">{{ ui.studio.saved_scans_label }}</option>
+                    @if (pibObjects().length) {
+                    <optgroup [label]="ui.studio.pib_objects_label || ''">
+                        @for (s of pibObjects(); track s.id) {
+                        <option [value]="s.id">{{ s.name }}</option>
+                        }
+                    </optgroup>
+                    } @if (ownObjects().length) {
+                    <optgroup [label]="ui.studio.your_objects_label || ''">
+                        @for (s of ownObjects(); track s.id) {
+                        <option [value]="s.id">
+                            {{ s.name }} · {{ s.shape }}
+                        </option>
+                        }
+                    </optgroup>
+                    }
+                </select>
+                }
+            </div>
+            @if (selectedScan(); as s) {
+            <div
+                class="scan-card"
+                data-test="CARD_ObjectScan">
+                @if (scanThumb(); as th) {
+                <img
+                    [src]="th"
+                    [class.drawn]="!s.photos.length"
+                    [alt]="'Picture of ' + s.name" />
+                }
+                <div class="grow">
+                    <b>{{ s.name }}</b>
+                    <p class="sl-dim">{{ s.summary }}</p>
+                    @if (s.trained) {
+                    <p
+                        class="sl-dim small"
+                        data-test="TXT_ObjectTrained">
+                        {{ s.trained }}
+                    </p>
+                    }
+                </div>
+                <button
+                    type="button"
+                    class="sl-link"
+                    (click)="scanId.set(null)">
+                    {{ ui.studio.remove_label }}
+                </button>
+            </div>
+            } @if (photos().length) {
+            <ul class="thumbs">
+                @for (p of photos(); track $index; let i = $index) {
+                <li>
+                    <img
+                        [src]="p"
+                        [alt]="'Photo ' + (i + 1) + ' of the object'" />
+                    <button
+                        type="button"
+                        [attr.aria-label]="ui.studio.remove_label + ' ' + (i + 1)"
+                        (click)="removePhoto(i)">
+                        ×
+                    </button>
+                </li>
+                }
+            </ul>
+            <p class="sl-mute small">{{ photosNote() }}</p>
+            }
+        </div>
+        <div class="sl-field">
+            <label for="sl-success">{{ ui.studio.success_label }}</label>
+            <input
+                id="sl-success"
+                type="text"
+                [placeholder]="ui.studio.success_example ?? ''"
+                [ngModel]="success()"
+                (ngModelChange)="success.set($event)" />
+        </div>
+        @if (detected(); as d) { @if (!d.supported) {
+        <p
+            class="sl-error"
+            role="alert">
+            {{ ui.studio.version_unsupported }}
+        </p>
+        } } @if (error(); as err) {
+        <p
+            class="sl-error"
+            role="alert">
+            {{ err }}
+        </p>
+        }
+        <div class="sl-actions">
+            <button
+                type="button"
+                class="sl-btn"
+                data-test="BTN_PlanWithClaude"
+                [disabled]="!canSend()"
+                (click)="submit()">
+                @if (sending()) {
+                <span
+                    class="sl-spinner"
+                    aria-hidden="true"></span>
+                } {{ ui.studio.plan_button }}
+            </button>
+            <p class="sl-dim hint">{{ ui.studio.plan_hint }}</p>
+        </div>
+    </section>
+    <section
+        class="sl-panel grow"
+        aria-labelledby="sl-howmade">
+        <h2 id="sl-howmade">How a skill is made</h2>
+        <ol class="howmade">
+            @for (step of ui.studio.how_made; track step.title; let i = $index)
+            {
+            <li>
+                <span
+                    class="num"
+                    [class.claude]="step.by === 'claude'"
+                    >{{ i + 1 }}</span
+                >
+                <span class="body">
+                    <span class="title"
+                        >{{ step.title }}
+                        <span
+                            class="sl-badge"
+                            [class.claude]="step.by === 'claude'"
+                            [class.fixed]="step.by !== 'claude'"
+                            >{{ step.tag }}</span
+                        ></span
+                    >
+                    <span class="sl-dim">{{ step.text }}</span>
+                </span>
+            </li>
+            }
+        </ol>
+    </section>
+</div>
+
+<section
+    class="sl-panel mt"
+    aria-labelledby="sl-blocks">
+    <div class="sl-panel-head">
+        <h2 id="sl-blocks">Building blocks the teacher program can use</h2>
+        <p class="sl-dim">
+            Tested in our teachers. A request that needs a new block is flagged;
+            a developer adds it once.
+        </p>
+    </div>
+    <div class="sl-row">
+        @for (group of groups(); track group.id) {
+        <div class="block-group">
+            <h3>{{ group.label }}</h3>
+            <ul class="sl-chips">
+                @for (item of group.items; track item.id) {
+                <li
+                    [class.off]="!item.ready"
+                    [title]="(item.description ?? '') + (item.ready ? '' : ' · not wired into the twin yet')">
+                    {{ item.label }}
+                </li>
+                }
+            </ul>
+        </div>
+        }
+    </div>
+</section>
+
+<section
+    class="sl-panel mt"
+    aria-labelledby="sl-recent">
+    <div class="sl-panel-head">
+        <h2 id="sl-recent">Recent requests</h2>
+        <a
+            class="sl-link"
+            routerLink="/skill-lab/queue"
+            >Open the queue</a
+        >
+    </div>
+    @if (recent().length === 0) {
+    <p class="sl-dim">No requests yet. Ask for a skill above.</p>
+    } @else {
+    <ul class="sl-list">
+        @for (s of recent(); track s.id) {
+        <li>
+            <a
+                class="recent-name"
+                [routerLink]="['/skill-lab', 'studio', s.id]"
+                >{{ s.name }}</a
+            >
+            <span
+                class="recent-status"
+                [class]="'tone-' + statusOf(s).tone"
+                >{{ statusOf(s).label }}</span
+            >
+        </li>
+        }
+    </ul>
+    }
+</section>
+} @else {
+<p class="sl-dim">Loading the Skill Lab…</p>
+}

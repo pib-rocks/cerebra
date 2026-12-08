@@ -182,4 +182,19 @@ describe("ProgramWorkspaceComponent", () => {
         expect(block.getFieldValue("POSE_2")).toBe("pose-w2");
         expect(block.getField("POSE_2")?.getText()).toBe("Wave 2");
     });
+
+    it("lists the Skill Lab's finished skills in the learned-skill blocks", () => {
+        const getSkills = () =>
+            (
+                Blockly.Blocks["run_learned_skill"] as {
+                    getSkills: () => [string, string][];
+                }
+            ).getSkills();
+        component.updateLearnedSkillDropdown([
+            ["Sort the cubes", "sort-cubes"],
+        ]);
+        expect(getSkills()).toEqual([["Sort the cubes", "sort-cubes"]]);
+        component.updateLearnedSkillDropdown([]);
+        expect(getSkills()[0][1]).toBe("NO_SKILL");
+    });
 });

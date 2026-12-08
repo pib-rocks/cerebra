@@ -1,0 +1,59 @@
+<div class="skill-lab pt-4 ps-2 pe-2">
+    <header class="sl-header">
+        <div class="sl-title">
+            <h1 data-test="TXT_SkillLabTitle">
+                {{ ui()?.title ?? "Skill Lab" }}
+            </h1>
+            <p>{{ ui()?.subtitle ?? "" }}</p>
+        </div>
+        @if (ui()?.documentation; as doc) { @if (doc.url) {
+        <a
+            class="sl-btn secondary sl-docs"
+            data-test="LNK_SkillLabDocs"
+            target="_blank"
+            rel="noopener"
+            [href]="doc.url"
+            [attr.title]="doc.hint || null"
+            >{{ doc.label || "Documentation" }}</a
+        >
+        } }
+        <ul
+            class="sl-status"
+            aria-label="Status">
+            @for (chip of chips(); track chip.text) {
+            <li [attr.data-tone]="chip.tone">
+                <span
+                    class="dot"
+                    aria-hidden="true"></span>
+                @if (chip.link) {
+                <a [routerLink]="chip.link">{{ chip.text }}</a>
+                } @else { {{ chip.text }} }
+            </li>
+            }
+        </ul>
+    </header>
+    @if (store.offline(); as offline) {
+    <p
+        class="sl-offline"
+        role="alert">
+        {{ offline }}
+    </p>
+    }
+    <ul class="nav nav-tabs">
+        @for (tab of tabs(); track tab.id) {
+        <li
+            class="nav-item"
+            routerLinkActive="navbar-btn-active">
+            <a
+                class="nav-link sidebar-btn"
+                [attr.data-test]="'LNK_SkillLab_' + tab.id"
+                [routerLink]="tab.id">
+                {{ tab.label }}
+            </a>
+        </li>
+        }
+    </ul>
+    <div class="sl-content">
+        <router-outlet></router-outlet>
+    </div>
+</div>

@@ -11,7 +11,9 @@ import {
     SimpleChanges,
     ViewChild,
     ChangeDetectionStrategy,
+    inject,
 } from "@angular/core";
+import {HttpClient} from "@angular/common/http";
 import * as Blockly from "blockly";
 import {toolbox} from "../../blockly";
 import {ITheme} from "blockly/core/theme";
@@ -22,6 +24,11 @@ import {GuardsCheckStart, Router} from "@angular/router";
 import {Subscription} from "rxjs";
 import {PoseService} from "src/app/shared/services/pose.service";
 import {Pose} from "src/app/shared/types/pose";
+import {SKILL_LAB_API} from "src/app/skill-lab/skill-lab.service";
+import {SkillSummary} from "src/app/skill-lab/skill-lab.types";
+import {NO_SKILLS} from "../../../../pib-blockly/program-blocks/learned-skill-blocks";
+
+const LEARNED_SKILL_BLOCKS = ["run_learned_skill", "learned_skill_succeeds"];
 
 @Component({
     selector: "app-program-workspace",
@@ -34,6 +41,9 @@ export class ProgramWorkspaceComponent
 {
     routerEventSubscription!: Subscription;
     poseSubscription?: Subscription;
+    skillSubscription?: Subscription;
+    /** Optional: the Skill Lab's skill list for the "Learned skills" blocks (absent in some tests). */
+    private http = inject(HttpClient, {optional: true});
     observer!: ResizeObserver;
     @ViewChild("blocklyDiv") blocklyDiv!: ElementRef<HTMLDivElement>;
 
@@ -115,6 +125,8 @@ export class ProgramWorkspaceComponent
                 }
             });
 
+        this.loadLearnedSkills();
+
         this.workspace = Blockly.inject("blocklyDiv", {
             toolbox: this.toolbox,
             theme: this.customTheme,
@@ -176,6 +188,65 @@ export class ProgramWorkspaceComponent
         Blockly.registry.unregister("theme", "customtheme");
         this.routerEventSubscription.unsubscribe();
         this.poseSubscription?.unsubscribe();
+        this.skillSubscription?.unsubscribe();
+    }
+
+    /** The finished skills of the Skill Lab for the "Learned skills" dropdowns (like the poses). */
+    loadLearnedSkills(): void {
+        if (!this.http) {
+            return;
+        }
+        this.skillSubscription = this.http
+            .get<SkillSummary[]>(`${SKILL_LAB_API}/skills`)
+            .subscribe({
+                next: (skills) =>
+                    this.updateLearnedSkillDropdown(
+                        skills
+                            .filter(
+                                (s) =>
+                                    s.status === "done" &&
+                                    (s.available ?? "ready") === "ready",
+                            )
+                            .map((s) => [s.name, s.id] as [string, string]),
+                    ),
+                error: () =>
+                    this.updateLearnedSkillDropdown(
+                        [],
+                        "Skill Lab not reachable",
+                    ),
+            });
+    }
+
+    updateLearnedSkillDropdown(
+        options: [string, string][],
+        emptyLabel = "no trained skill yet",
+    ): void {
+        const list: [string, string][] = options.length
+            ? options
+            : [[emptyLabel, NO_SKILLS]];
+        (
+            Blockly.Blocks["run_learned_skill"] as {
+                getSkills?: () => [string, string][];
+            }
+        ).getSkills = () => list;
+        if (!this.workspace) {
+            return;
+        }
+        for (const type of LEARNED_SKILL_BLOCKS) {
+            for (const block of this.workspace.getBlocksByType(type, false)) {
+                const field = block.getField(
+                    "SKILL",
+                ) as Blockly.FieldDropdown | null;
+                if (!field) {
+                    continue;
+                }
+                const current = field.getValue();
+                field.getOptions(false);
+                if (!current || current === "LOADING") {
+                    field.setValue(list[0][1]);
+                }
+            }
+        }
     }
 
     resizeBlockly() {

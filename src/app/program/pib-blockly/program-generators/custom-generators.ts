@@ -18,6 +18,7 @@ import * as setVolume from "./set-volume-generator";
 import * as getSoundDirection from "./sound-direction-generator";
 import * as modelBlocks from "./model-generators";
 import * as smartHome from "./smart-home-generators";
+import * as learnedSkills from "./learned-skill-generators";
 
 export * from "blockly/python";
 
@@ -41,6 +42,7 @@ const generators: typeof pythonGenerator.forBlock = {
     ...getSoundDirection,
     ...modelBlocks,
     ...smartHome,
+    ...learnedSkills,
 };
 
 for (const name in generators) {

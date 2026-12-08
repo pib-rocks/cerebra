@@ -1,0 +1,83 @@
+@if (series().length) {
+<ul
+    class="legend"
+    aria-label="Joints">
+    @for (l of legend(); track l.label) {
+    <li>
+        <span
+            class="swatch"
+            [style.background-color]="l.color"
+            aria-hidden="true"></span
+        >{{ l.label }}
+    </li>
+    }
+</ul>
+@for (c of charts; track c.kind; let i = $index) {
+<figure class="chart">
+    <figcaption>
+        {{ c.title }} <span class="unit">({{ c.unit }})</span>
+    </figcaption>
+    <div class="canvas-wrap">
+        <canvas
+            #chart
+            [attr.aria-label]="c.title + ' of the arm joints over the replay; the table below has the values at the cursor'"
+            role="img"
+            [attr.data-test]="'CANVAS_JointGraph_' + c.kind"
+            (mousemove)="onMove($event, i)"
+            (mouseleave)="onLeave()"
+            (click)="onClick($event)"></canvas>
+        @if (hover(); as h) { @if (h.chart === i) {
+        <div
+            class="tip"
+            [style.left.px]="h.x + 14"
+            [style.top.px]="8">
+            <b>{{ h.t | number: "1.2-2" }} s</b>
+            @for (r of hoverRows(); track r.label) {
+            <span
+                ><i
+                    class="swatch"
+                    [style.background-color]="r.color"></i
+                >{{ r.label }} {{ r.v | number: "1.0-1" }} {{ unitOf(i) }}</span
+            >
+            }
+        </div>
+        } }
+    </div>
+</figure>
+}
+<table
+    class="values"
+    data-test="TABLE_JointValues">
+    <caption>
+        At the cursor
+    </caption>
+    <thead>
+        <tr>
+            <th scope="col">Joint</th>
+            <th scope="col">Angle (°)</th>
+            <th scope="col">Speed (°/s)</th>
+            <th scope="col">Acceleration (°/s²)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @for (r of rows(); track r.label) {
+        <tr>
+            <th scope="row">
+                <i
+                    class="swatch"
+                    [style.background-color]="r.color"></i
+                >{{ r.label }}
+            </th>
+            <td>{{ r.q | number: "1.1-1" }}</td>
+            <td>{{ r.speed | number: "1.0-0" }}</td>
+            <td>{{ r.accel | number: "1.0-0" }}</td>
+        </tr>
+        }
+    </tbody>
+</table>
+} @else {
+<p class="none">
+    This replay has no joint angles: replays recorded from 22 Nov 2026 on have
+    them.
+</p>
+}

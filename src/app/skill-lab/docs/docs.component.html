@@ -1,0 +1,28 @@
+<div class="sl-row">
+    <nav
+        class="sl-panel toc"
+        aria-label="Skill Lab docs">
+        <h2>Docs</h2>
+        <ul>
+            @for (p of pages(); track p.id) {
+            <li>
+                <button
+                    type="button"
+                    [class.active]="p.id === current()?.id"
+                    (click)="open(p.id)">
+                    {{ p.title }}
+                </button>
+            </li>
+            }
+        </ul>
+    </nav>
+    <article class="sl-panel page">
+        @if (error(); as err) {
+        <p class="sl-error">{{ err }}</p>
+        } @if (current(); as page) {
+        <markdown [data]="page.markdown ?? ''"></markdown>
+        } @else {
+        <p class="sl-dim">Loading…</p>
+        }
+    </article>
+</div>

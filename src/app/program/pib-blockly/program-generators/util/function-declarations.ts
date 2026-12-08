@@ -1127,3 +1127,61 @@ def ${generator.FUNCTION_NAME_PLACEHOLDER_}() -> None:
     with open(${pathFunctionName}(), "w", encoding="utf-8") as log_file:
         log_file.write("")
 `;
+
+// learned skills (Skill Lab)
+
+/**
+ * Runs a skill trained in pib's Skill Lab and waits for it. The installed pib-sdk's run_skill is used when it has
+ * one; until then the Skill Lab's own HTTP API (the skill-lab container on pib's network, SKILL_LAB_URL to change).
+ */
+export const RUN_LEARNED_SKILL_FUNCTION = (
+    generator: typeof pythonGenerator,
+) => `
+def ${generator.FUNCTION_NAME_PLACEHOLDER_}(skill_id: str, target: str = "twin", timeout_s: float = 900.0) -> dict:
+    """Run a skill trained in pib's Skill Lab and wait until it is done.
+    target: "twin", "robot_dry" or "robot" (motors only where the Skill Lab allows them).
+    Returns the run's result; "ok" is True when the skill worked."""
+    try:
+        from pib_sdk.features.skills import run_skill
+    except ImportError:
+        run_skill = None
+    if run_skill is not None:
+        result = run_skill(skill_id, target="twin" if target == "twin" else "robot",
+                           dry_run=target != "robot", timeout_s=timeout_s)
+        return result.as_dict() if hasattr(result, "as_dict") else dict(result)
+    base = os.getenv("SKILL_LAB_URL", "http://skill-lab:8090").rstrip("/")
+    body = {"target": "twin"} if target == "twin" else {"target": "robot", "dry_run": target != "robot"}
+    request = urllib.request.Request(
+        f"{base}/skills/{urllib.parse.quote(skill_id, safe='')}/run",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            job = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        logging.error(f"learned skill {skill_id}: the Skill Lab said no ({exc.code}): {detail}")
+        return {"ok": False, "reason": detail}
+    except OSError as exc:
+        logging.error(f"learned skill {skill_id}: the Skill Lab is not reachable at {base} ({exc})")
+        return {"ok": False, "reason": str(exc)}
+    logging.info(f"learned skill {skill_id} ({target}): job {job.get('id')} started")
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        time.sleep(1.0)
+        try:
+            with urllib.request.urlopen(f"{base}/jobs/{job['id']}", timeout=30) as response:
+                job = json.loads(response.read().decode("utf-8"))
+        except OSError:
+            continue
+        if job.get("status") not in ("queued", "running", "paused"):
+            break
+    result = job.get("result") or {}
+    passed = result.get("passed") if target == "twin" else result.get("ok")
+    worked = job.get("status") == "done" and bool(passed)
+    why = result.get("reason") or result.get("message") or job.get("error") or job.get("status") or ""
+    logging.info(f"learned skill {skill_id} ({target}): {'worked' if worked else 'did not work'} {why}")
+    return {**result, "ok": worked, "status": job.get("status")}
+`;

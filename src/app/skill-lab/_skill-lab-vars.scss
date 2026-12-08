@@ -1,0 +1,6 @@
+// Cerebra's colours (as in src/styles.scss) without its global rules, so the Skill Lab component
+// styles stay small (the production build caps a component's styles at 8 kB).
+$pink-color: #e10072 !default;
+$blue-color: #0094df !default;
+$white-color: #fff !default;
+$blue-dark-5: #041939 !default;

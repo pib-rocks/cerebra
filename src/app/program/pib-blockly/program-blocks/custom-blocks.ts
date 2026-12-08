@@ -18,6 +18,7 @@ import {setVolume} from "./set-volume-block";
 import {getSoundDirection} from "./sound-direction-block";
 import {modelBlocks} from "./model-blocks";
 import {smartHomeBlocks} from "./smart-home-blocks";
+import {learnedSkillBlocks} from "./learned-skill-blocks";
 
 export function customBlockDefinition() {
     Blockly.common.defineBlocks(displayBlocks);
@@ -39,4 +40,5 @@ export function customBlockDefinition() {
     Blockly.common.defineBlocks(getSoundDirection);
     Blockly.common.defineBlocks(modelBlocks);
     Blockly.common.defineBlocks(smartHomeBlocks);
+    Blockly.common.defineBlocks(learnedSkillBlocks);
 }

@@ -1,0 +1,455 @@
+// Skill Lab look: Cerebra's dark-blue panels with the pink corner marks the modals and toasts use
+// (assets/ep-*.png), Titillium, pink primary buttons and blue secondary ones.
+@import "skill-lab-vars";
+
+$sl-panel: rgba(27, 43, 68, 0.94);
+$sl-inset: rgba(4, 25, 57, 0.65);
+$sl-deep: rgba(4, 25, 57, 0.85);
+$sl-text: #dfe5ee;
+$sl-text-dim: #c9d2de;
+$sl-text-mute: #9aa7b8;
+$sl-good: #8ee6bd;
+$sl-good-dot: #5fd4a0;
+$sl-warn: #f2b54a;
+$sl-bad: #ff9d94;
+$sl-link: #4fb8ef;
+$sl-primary: #d4006b;
+$sl-mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas,
+    monospace;
+
+:host {
+    display: block;
+    color: $white-color;
+}
+
+.sl-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.sl-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.sl-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: $white-color;
+    background:
+        url("/assets/ep-br.png") bottom right no-repeat,
+        url("/assets/ep-tr.png") top right no-repeat,
+        url("/assets/ep-tl.png") top left no-repeat,
+        url("/assets/ep-bl.png") bottom left no-repeat;
+    background-color: $sl-panel;
+
+    h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    h3 {
+        margin: 4px 0 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: $sl-text-dim;
+    }
+
+    p {
+        margin: 0;
+    }
+}
+
+.sl-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    h2 {
+        margin-right: auto;
+        font-size: 22px;
+    }
+}
+
+.sl-dim {
+    color: $sl-text-dim;
+    font-size: 14px;
+}
+
+.sl-mute {
+    color: $sl-text-mute;
+}
+
+.sl-text {
+    color: $sl-text;
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.sl-mono,
+pre.sl-pre {
+    font-family: $sl-mono;
+}
+
+pre.sl-pre {
+    margin: 0;
+    padding: 14px;
+    overflow-x: auto;
+    background-color: $sl-deep;
+    font-size: 13px;
+    line-height: 1.7;
+    color: $sl-text;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.sl-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 13px;
+    font-weight: 600;
+
+    &.claude {
+        background-color: rgba(225, 0, 114, 0.22);
+        color: #ffb3d6;
+    }
+    &.fixed,
+    &.busy {
+        background-color: rgba(0, 148, 223, 0.22);
+        color: #a9dcf7;
+    }
+    &.good {
+        background-color: rgba(95, 212, 160, 0.18);
+        color: $sl-good;
+    }
+    &.warn {
+        background-color: rgba(242, 181, 74, 0.18);
+        color: #f6cd82;
+    }
+    &.bad {
+        background-color: rgba(255, 157, 148, 0.16);
+        color: #ffc2bc;
+    }
+    &.neutral {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: $sl-text-dim;
+    }
+    &.example {
+        font-weight: 400;
+        font-size: 12px;
+        color: $sl-text-dim;
+        border: 1px dashed rgba(255, 255, 255, 0.35);
+        background: none;
+    }
+}
+
+.tone-good {
+    color: $sl-good;
+}
+.tone-bad {
+    color: $sl-bad;
+}
+.tone-warn {
+    color: $sl-warn;
+}
+.tone-busy {
+    color: #a9dcf7;
+}
+.tone-neutral {
+    color: $sl-text-dim;
+}
+
+.sl-chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    li {
+        padding: 5px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 14px;
+
+        &.off {
+            color: $sl-text-mute;
+            border-style: dashed;
+        }
+    }
+}
+
+.sl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 22px;
+    border: 0;
+    font-size: 16px;
+    cursor: pointer;
+    text-decoration: none;
+    background-color: $sl-primary;
+    color: $white-color;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+        background-color: $pink-color;
+        color: $white-color;
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    &.secondary {
+        background-color: transparent;
+        border: 1px solid $sl-link;
+        color: $sl-link;
+        font-weight: 400;
+
+        &:hover:not(:disabled) {
+            background-color: rgba(79, 184, 239, 0.12);
+            color: $white-color;
+        }
+    }
+
+    &.danger {
+        background-color: transparent;
+        border: 1px solid $sl-bad;
+        color: $sl-bad;
+        font-weight: 400;
+
+        &:hover:not(:disabled) {
+            background-color: rgba(255, 157, 148, 0.12);
+        }
+    }
+
+    &.small {
+        min-height: 34px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+}
+
+.sl-link {
+    color: $sl-link;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 15px;
+    text-decoration: underline;
+
+    &:hover {
+        color: $white-color;
+    }
+}
+
+.sl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.sl-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+
+    > li {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+}
+
+.sl-inset {
+    padding: 10px 12px;
+    background-color: $sl-inset;
+}
+
+.sl-note {
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.5;
+
+    &.good {
+        background-color: rgba(95, 212, 160, 0.1);
+        color: $sl-good;
+    }
+    &.bad {
+        background-color: rgba(255, 157, 148, 0.1);
+        color: #ffc2bc;
+    }
+    &.claude {
+        background-color: rgba(225, 0, 114, 0.14);
+        color: #ffd1e6;
+    }
+    &.warn {
+        background-color: rgba(242, 181, 74, 0.12);
+        color: #f6cd82;
+    }
+    &.info {
+        background-color: rgba(0, 148, 223, 0.14);
+        color: #cfeaff;
+    }
+}
+
+.sl-progress {
+    height: 10px;
+    background-color: $sl-deep;
+
+    > div {
+        height: 100%;
+        background-color: $pink-color;
+        transition: width 0.4s ease;
+    }
+}
+
+.sl-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    li {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        background-color: rgba(27, 43, 68, 0.92);
+        font-size: 14px;
+        color: $sl-text-dim;
+
+        &.done {
+            color: $sl-good-dot;
+        }
+        &.current {
+            background-color: rgba(212, 0, 107, 0.9);
+            color: $white-color;
+            font-weight: 600;
+        }
+        &.clickable {
+            cursor: pointer;
+        }
+    }
+}
+
+.sl-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    label,
+    .sl-label {
+        font-size: 14px;
+        color: $sl-text-dim;
+    }
+
+    input,
+    select,
+    textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        background-color: $sl-deep;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: $white-color;
+        font-size: 16px;
+
+        &:focus {
+            outline: 2px solid $sl-link;
+            outline-offset: -1px;
+        }
+    }
+
+    textarea {
+        resize: vertical;
+        font-size: 17px;
+    }
+
+    option {
+        background-color: $blue-dark-5;
+    }
+}
+
+.sl-tiles {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    li {
+        flex: 1 1 120px;
+        padding: 12px;
+        background-color: $sl-inset;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        .k {
+            font-size: 13px;
+            color: $sl-text-dim;
+        }
+        .v {
+            font-size: 22px;
+            font-weight: 600;
+        }
+        .s {
+            font-size: 12px;
+            color: $sl-text-mute;
+        }
+    }
+}
+
+.sl-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: $pink-color;
+    border-radius: 50%;
+    animation: sl-spin 0.9s linear infinite;
+}
+
+@keyframes sl-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.sl-error {
+    color: #ffc2bc;
+    background-color: rgba(255, 157, 148, 0.1);
+    padding: 10px 12px;
+}

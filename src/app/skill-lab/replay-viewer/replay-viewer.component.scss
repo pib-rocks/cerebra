@@ -1,0 +1,278 @@
+@import "../skill-lab-vars";
+
+:host {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: $white-color;
+}
+
+.stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    max-height: 620px;
+    overflow: hidden;
+    background-color: #0b1a30;
+}
+
+.stage {
+    position: absolute;
+    inset: 0;
+}
+
+.overlay {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    padding: 5px 12px;
+    background-color: rgba(4, 25, 57, 0.88);
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.inset {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    aspect-ratio: 4 / 3;
+    margin: 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    pointer-events: none;
+
+    figcaption {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 100%;
+        padding: 3px 8px;
+        font-size: 12px;
+        color: #dfe5ee;
+        background-color: rgba(4, 25, 57, 0.88);
+    }
+}
+
+.state {
+    position: absolute;
+    inset: auto 14px 14px 14px;
+    width: fit-content;
+    padding: 6px 12px;
+    background-color: rgba(4, 25, 57, 0.9);
+    font-size: 14px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+
+    &.error {
+        color: #ffc2bc;
+        top: 52px;
+        bottom: auto;
+    }
+}
+
+.spin {
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: $pink-color;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+
+    .play {
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #d4006b;
+        color: $white-color;
+        border: 0;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: 0.5;
+        }
+    }
+
+    .lbl {
+        font-size: 13px;
+        color: #c9d2de;
+    }
+
+    input[type="range"] {
+        flex: 1 1 140px;
+        min-width: 0;
+        accent-color: $pink-color;
+    }
+
+    .clock {
+        font-size: 14px;
+        color: #dfe5ee;
+        font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas,
+            monospace;
+    }
+
+    select {
+        min-height: 40px;
+        padding: 4px 10px;
+        background-color: rgba(4, 25, 57, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: $white-color;
+        font-size: 15px;
+
+        option {
+            background-color: $blue-dark-5;
+        }
+    }
+}
+
+.step-chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    li {
+        padding: 5px 12px;
+        font-size: 14px;
+        color: #c9d2de;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+
+        &[data-state="done"] {
+            color: #8ee6bd;
+            border-color: rgba(95, 212, 160, 0.5);
+        }
+        &[data-state="current"] {
+            font-weight: 600;
+            color: $white-color;
+            background-color: rgba(212, 0, 107, 0.9);
+            border-color: $pink-color;
+        }
+        &[data-state="failed"] {
+            color: #ffc2bc;
+            border-color: rgba(255, 157, 148, 0.7);
+            background-color: rgba(255, 157, 148, 0.12);
+        }
+    }
+}
+
+.pin-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: #fff;
+    background: rgba(10, 18, 32, 0.62);
+    pointer-events: none;
+
+    .pin {
+        width: 8px;
+        height: 8px;
+        border: 2px solid #ffc400;
+        border-radius: 1px;
+    }
+}
+
+.readout {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    max-width: 46%;
+    margin: 0;
+    padding: 6px 10px;
+    background: rgba(4, 25, 57, 0.86);
+    font-size: 12px;
+    pointer-events: none;
+
+    div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    dt {
+        color: #c9d2de;
+    }
+
+    dd {
+        margin: 0;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .swatch {
+        display: inline-block;
+        width: 10px;
+        height: 3px;
+        margin-right: 5px;
+        vertical-align: middle;
+    }
+}
+
+.switches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    .lbl {
+        font-size: 13px;
+        color: #c9d2de;
+        margin-right: 4px;
+    }
+
+    .switch {
+        min-height: 32px;
+        padding: 4px 12px;
+        font-size: 13px;
+        color: #c9d2de;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+
+        &[aria-pressed="true"] {
+            color: #fff;
+            background-color: rgba(0, 148, 223, 0.28);
+            border-color: $blue-color;
+        }
+    }
+}
+
+:host(.compact) {
+    gap: 0;
+
+    .stage-wrap {
+        aspect-ratio: 16 / 10;
+        max-height: 280px;
+    }
+
+    .overlay {
+        top: 8px;
+        left: 8px;
+        padding: 3px 8px;
+        font-size: 12px;
+    }
+}
