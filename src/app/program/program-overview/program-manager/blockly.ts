@@ -400,9 +400,6 @@ export const toolbox: string = `<xml xmlns="http://www.w3.org/1999/xhtml" id="to
     <block type="get_qr_detections"></block>
     <block type="get_emotion_detections"></block>
     <block type="get_head_pose_detections"></block>
-    <block type="vision_object_detected"></block>
-    <block type="vision_object_count"></block>
-    <block type="vision_objects_different"></block>
     <block type="vision_describe_image"></block>
     <block type="start_model"></block>
     <block type="stop_model"></block>

@@ -17,6 +17,7 @@ import {
     normalizeTokenStatus,
 } from "src/app/shared/services/token.service";
 import {VoiceAssistantService} from "src/app/shared/services/voice-assistant.service";
+import {VoiceTurnTraceEvent} from "src/app/shared/types/voice-status";
 import {ChatMessage} from "src/app/shared/types/chat-message";
 import {
     imageAttachments,
@@ -109,6 +110,7 @@ export class ChatWindowDeepChatComponent
     private keyStoreSessionSubscription?: Subscription;
     private assistantModelsSubscription?: Subscription;
     private voiceStateSubscription?: Subscription;
+    private turnTraceSubscription?: Subscription;
     private rosConnectionSubscription?: Subscription;
     private voiceState: VoiceAssistantState = {turnedOn: false, chatId: ""};
     private backendConnected = false;
@@ -148,6 +150,12 @@ export class ChatWindowDeepChatComponent
                 (state) => {
                     this.voiceState = state;
                     this.refreshComposer();
+                },
+            );
+        this.turnTraceSubscription =
+            this.voiceAssistantService.turnTraceObservable?.subscribe(
+                (event) => {
+                    this.handleTurnTraceFailure(event);
                 },
             );
         this.rosConnectionSubscription =
@@ -228,6 +236,7 @@ export class ChatWindowDeepChatComponent
         this.keyStoreSessionSubscription?.unsubscribe();
         this.assistantModelsSubscription?.unsubscribe();
         this.voiceStateSubscription?.unsubscribe();
+        this.turnTraceSubscription?.unsubscribe();
         this.rosConnectionSubscription?.unsubscribe();
         this.sendChatMessageSubscriptions.unsubscribe();
         if (this.imageRefreshTimer !== undefined) {
@@ -412,6 +421,37 @@ export class ChatWindowDeepChatComponent
         this.preserveTurnDetailsDuring(el, () => {
             el.history = history;
         });
+    }
+
+    /**
+     * Resolve deep-chat's open loading spinner when the backend aborts a turn
+     * before emitting any assistant message (PR-2364).
+     */
+    private handleTurnTraceFailure(event: VoiceTurnTraceEvent | null): void {
+        if (!event || !this.pendingSignals || event.stage !== "turn_state") {
+            return;
+        }
+        const detail = event.detail;
+        if (!detail || detail["state"] !== "failed") {
+            return;
+        }
+        if (
+            event.chat_id &&
+            this.currentChatId &&
+            event.chat_id !== this.currentChatId
+        ) {
+            return;
+        }
+        const rawReason = detail["reason"];
+        const message =
+            typeof rawReason === "string" && rawReason.trim()
+                ? rawReason.trim()
+                : "The response could not be generated.";
+        const signals = this.pendingSignals;
+        this.pendingSignals = undefined;
+        this.awaitingTypedUserEcho = false;
+        this.submitClickMs = undefined;
+        signals.onResponse({error: message});
     }
 
     /** A chat that could not be created has no bubble of its own; say it in the chat. */
