@@ -662,6 +662,130 @@ describe("ChatWindowDeepChatComponent", () => {
         expect(appended).toEqual([]);
     });
 
+    it("paints the hydrated history without rewriting the newest AI or user message (PR-2394)", () => {
+        const userMessage: ChatMessage = {
+            messageId: "user-1",
+            timestamp: "1",
+            isUser: true,
+            content: "hi there",
+        };
+        const aiMessage: ChatMessage = {
+            messageId: "ai-1",
+            timestamp: "2",
+            isUser: false,
+            content: "Hello",
+        };
+
+        messagesSubject.next([userMessage, aiMessage]);
+
+        expect(mockDeepChat.history).toEqual([
+            {role: "user", text: "hi there"},
+            {role: "ai", text: "Hello"},
+        ]);
+        // The history subscription and the stream read the same BehaviorSubject:
+        // the property paints the newest message and the stream repeats it. The
+        // repeat must stay out of deep-chat - an overwrite arriving before its
+        // first render is the auto-scroll TypeError of PR-2394.
+        for (const role of ["ai", "user"]) {
+            expect(mockDeepChat.addMessage).not.toHaveBeenCalledWith(
+                jasmine.objectContaining({role, overwrite: true}),
+            );
+        }
+        expect(mockDeepChat.addMessage).not.toHaveBeenCalled();
+    });
+
+    it("overwrites in place when the next chunk changes the text of the same messageId (PR-2394)", () => {
+        const userMessage: ChatMessage = {
+            messageId: "user-1",
+            timestamp: "1",
+            isUser: true,
+            content: "hi there",
+        };
+        const firstChunk: ChatMessage = {
+            messageId: "ai-1",
+            timestamp: "2",
+            isUser: false,
+            content: "Hello",
+        };
+
+        messagesSubject.next([userMessage, firstChunk]);
+        expect(mockDeepChat.history).toEqual([
+            {role: "user", text: "hi there"},
+            {role: "ai", text: "Hello"},
+        ]);
+        mockDeepChat.addMessage.calls.reset();
+
+        messagesSubject.next([
+            userMessage,
+            {...firstChunk, content: "Hello there"},
+        ]);
+
+        // Real chunk for the message the history painted: the text differs, so
+        // the guard from PR-2394 stays open and the bubble is updated in place.
+        expect(mockDeepChat.addMessage).toHaveBeenCalledOnceWith({
+            role: "ai",
+            text: "Hello there",
+            overwrite: true,
+        });
+    });
+
+    it("holds history and stream writes until deep-chat fires onComponentRender (PR-2394)", () => {
+        const userMessage: ChatMessage = {
+            messageId: "user-1",
+            timestamp: "1",
+            isUser: true,
+            content: "hi there",
+        };
+        const aiMessage: ChatMessage = {
+            messageId: "ai-1",
+            timestamp: "2",
+            isUser: false,
+            content: "Hello",
+        };
+        // deep-chat builds messageToElements during its first render; a history
+        // assignment or addMessage reaching it earlier is the crash of PR-2394.
+        mockDeepChat["_hasBeenRendered"] = false;
+
+        messagesSubject.next([userMessage, aiMessage]);
+        messagesSubject.next([
+            userMessage,
+            {...aiMessage, content: "Hello there"},
+        ]);
+
+        expect(mockDeepChat.history).toBeUndefined();
+        expect(mockDeepChat.addMessage).not.toHaveBeenCalled();
+
+        const render = mockDeepChat["onComponentRender"] as (
+            element: unknown,
+        ) => void;
+        expect(typeof render).toBe("function");
+
+        render(mockDeepChat);
+
+        expect(mockDeepChat.history).toEqual([
+            {role: "user", text: "hi there"},
+            {role: "ai", text: "Hello"},
+        ]);
+        expect(mockDeepChat.addMessage).toHaveBeenCalledOnceWith({
+            role: "ai",
+            text: "Hello there",
+            overwrite: true,
+        });
+        // The queued callback puts deep-chat's own hook back and unblocks writes.
+        expect(mockDeepChat["onComponentRender"]).toBeUndefined();
+
+        messagesSubject.next([
+            userMessage,
+            {...aiMessage, content: "Hello there!"},
+        ]);
+
+        expect(mockDeepChat.addMessage.calls.mostRecent().args[0]).toEqual({
+            role: "ai",
+            text: "Hello there!",
+            overwrite: true,
+        });
+    });
+
     it("appends a streamed message after the history exactly once", () => {
         const historyMessage: ChatMessage = {
             messageId: "message-id-1",

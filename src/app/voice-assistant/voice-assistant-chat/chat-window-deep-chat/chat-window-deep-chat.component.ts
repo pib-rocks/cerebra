@@ -89,6 +89,19 @@ export class ChatWindowDeepChatComponent
     private pendingSignals?: {onResponse: (response: unknown) => void};
     private awaitingTypedUserEcho = false;
     private lastStreamedMessageId: string | undefined;
+    /**
+     * Text shown for {@link lastStreamedMessageId}. The history property already
+     * paints that exact pair, so the stream must not write it again as an
+     * overwrite before deep-chat has rendered (PR-2394).
+     */
+    private lastStreamedContent: string | undefined;
+    /** Writes waiting for the first render of one deep-chat element (PR-2394). */
+    private readonly pendingFirstRenderWrites = new WeakMap<
+        object,
+        Array<() => void>
+    >();
+    /** Elements whose queued first-render callback has already run (PR-2394). */
+    private readonly firstRenderDone = new WeakSet<object>();
     private chatHistorySubscription?: Subscription;
     /** Chat whose history subscription is live - keeps init from reading twice. */
     private historySyncedChatId: string | undefined;
@@ -175,6 +188,7 @@ export class ChatWindowDeepChatComponent
                 this.previousRouteChatId = chatId;
                 this.currentChatId = chatId;
                 this.lastStreamedMessageId = undefined;
+                this.lastStreamedContent = undefined;
                 this.pendingSignals = undefined;
                 this.awaitingTypedUserEcho = false;
                 this.submitClickMs = undefined;
@@ -298,7 +312,9 @@ export class ChatWindowDeepChatComponent
         this.historySyncedChatId = undefined;
 
         if (!chatId) {
-            this.assignHistoryPreservingTurnDetails(target, []);
+            this.writeToDeepChat(target, () =>
+                this.assignHistoryPreservingTurnDetails(target, []),
+            );
             return;
         }
 
@@ -314,12 +330,90 @@ export class ChatWindowDeepChatComponent
                     // arriving from the stream takes the overwrite path in
                     // handleStreamedMessages instead of appending a second bubble.
                     // During a live turn the stream owns the newest message, so the
-                    // marker stays where the turn put it.
-                    this.lastStreamedMessageId = newest.messageId;
+                    // marker stays where the turn put it. The text belongs to the
+                    // marker as well, so the stream can tell a repeat of what this
+                    // assignment painted from a real chunk (PR-2394).
+                    this.rememberStreamed(newest.messageId, newest.content);
                 }
-                this.assignHistoryPreservingTurnDetails(target, history);
+                this.writeToDeepChat(target, () =>
+                    this.assignHistoryPreservingTurnDetails(target, history),
+                );
             });
         this.historySyncedChatId = chatId;
+    }
+
+    /**
+     * Runs a write against deep-chat once it has completed its first render.
+     *
+     * deep-chat builds `messageToElements` during that render. A history
+     * assignment or an `addMessage` reaching the widget before it has run makes
+     * the auto-scroll of the next overwrite read
+     * `messageToElements[length - 1][1]` on an empty array, which is the
+     * `TypeError` of PR-2394. deep-chat exposes `onComponentRender` and the
+     * `_hasBeenRendered` flag for exactly that window. Plain mocks in the unit
+     * tests have no flag, so `undefined` keeps every write synchronous.
+     */
+    private writeToDeepChat(el: any, write: () => void): void {
+        if (el == null || this.deepChatRendered(el)) {
+            write();
+            return;
+        }
+        const queued = this.pendingFirstRenderWrites.get(el);
+        if (queued) {
+            queued.push(write);
+            return;
+        }
+        this.pendingFirstRenderWrites.set(el, [write]);
+        const previous = el.onComponentRender;
+        el.onComponentRender = (element: any) => {
+            el.onComponentRender = previous;
+            this.firstRenderDone.add(el);
+            if (typeof previous === "function") {
+                previous(element);
+            }
+            const writes = this.pendingFirstRenderWrites.get(el) ?? [];
+            this.pendingFirstRenderWrites.delete(el);
+            for (const pending of writes) {
+                pending();
+            }
+        };
+    }
+
+    /**
+     * True once deep-chat has built its message elements, so a history
+     * assignment or an `addMessage` can no longer hit an empty
+     * `messageToElements`. Test doubles without the flag count as rendered.
+     */
+    private deepChatRendered(el: any): boolean {
+        if (el == null) {
+            return true;
+        }
+        return el._hasBeenRendered !== false || this.firstRenderDone.has(el);
+    }
+
+    /** Latest message the window knows to be painted, id and text. */
+    private rememberStreamed(
+        messageId: string | undefined,
+        content: string | undefined,
+    ): void {
+        this.lastStreamedMessageId = messageId;
+        this.lastStreamedContent = content;
+    }
+
+    /**
+     * True when the property assignment of the history painted this exact
+     * message. Writing it again through the stream is what duplicated work and
+     * raced the first render (PR-2394).
+     */
+    private isAlreadyOnScreen(
+        messageId: string | undefined,
+        content: string | undefined,
+    ): boolean {
+        return (
+            messageId !== undefined &&
+            messageId === this.lastStreamedMessageId &&
+            content === this.lastStreamedContent
+        );
     }
 
     /**
@@ -800,38 +894,53 @@ export class ChatWindowDeepChatComponent
         if (newest.isUser) {
             if (this.awaitingTypedUserEcho) {
                 this.awaitingTypedUserEcho = false;
-                this.lastStreamedMessageId = messageId;
+                this.rememberStreamed(messageId, content);
                 return;
             }
             if (!content) return;
-            this.addMessagePreservingTurnDetails(
-                el,
-                messageId && messageId === this.lastStreamedMessageId
-                    ? {role: "user", text: content, overwrite: true}
-                    : {role: "user", text: content},
+            if (this.isAlreadyOnScreen(messageId, content)) {
+                // The history property just painted this exact line (PR-2394).
+                return;
+            }
+            this.writeToDeepChat(el, () =>
+                this.addMessagePreservingTurnDetails(
+                    el,
+                    messageId && messageId === this.lastStreamedMessageId
+                        ? {role: "user", text: content, overwrite: true}
+                        : {role: "user", text: content},
+                ),
             );
-            this.lastStreamedMessageId = messageId;
+            this.rememberStreamed(messageId, content);
             return;
         }
 
         if (this.pendingSignals && content) {
             this.logTtftIfPending();
             this.pendingSignals.onResponse({role: "ai", text: content});
-            this.lastStreamedMessageId = messageId;
+            this.rememberStreamed(messageId, content);
             this.pendingSignals = undefined;
+        } else if (this.isAlreadyOnScreen(messageId, content)) {
+            // The spinner is not pending and the property assignment already
+            // shows this text: overwriting it here would reach deep-chat before
+            // its first render and crash the auto-scroll (PR-2394).
         } else if (messageId === this.lastStreamedMessageId) {
-            this.addMessagePreservingTurnDetails(el, {
-                role: "ai",
-                text: content,
-                overwrite: true,
-            });
+            this.writeToDeepChat(el, () =>
+                this.addMessagePreservingTurnDetails(el, {
+                    role: "ai",
+                    text: content,
+                    overwrite: true,
+                }),
+            );
+            this.rememberStreamed(messageId, content);
         } else {
             this.logTtftIfPending();
-            this.addMessagePreservingTurnDetails(el, {
-                role: "ai",
-                text: content,
-            });
-            this.lastStreamedMessageId = messageId;
+            this.writeToDeepChat(el, () =>
+                this.addMessagePreservingTurnDetails(el, {
+                    role: "ai",
+                    text: content,
+                }),
+            );
+            this.rememberStreamed(messageId, content);
         }
 
         // A picture a tool captured is written onto the message after the answer
@@ -875,13 +984,15 @@ export class ChatWindowDeepChatComponent
                         return;
                     }
                     const details = metaHtml(stored?.meta);
-                    this.addMessagePreservingTurnDetails(el, {
-                        role: "ai",
-                        text: stored.content || content,
-                        files: attachments,
-                        ...(details ? {html: details} : {}),
-                        overwrite: true,
-                    });
+                    this.writeToDeepChat(el, () =>
+                        this.addMessagePreservingTurnDetails(el, {
+                            role: "ai",
+                            text: stored.content || content,
+                            files: attachments,
+                            ...(details ? {html: details} : {}),
+                            overwrite: true,
+                        }),
+                    );
                 });
         }, this.imageRefreshDelayMs);
     }
