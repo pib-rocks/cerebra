@@ -43,6 +43,15 @@ describe("ProgramWorkspaceComponent", () => {
         expect(component).toBeTruthy();
     });
 
+    it("should inject the workspace with the locally bundled Blockly media path", () => {
+        // Blockly defaults `media` to https://blockly-demo.appspot.com/static/media/,
+        // which is blocked by ORB and breaks offline robot operation (PR-2395).
+        // Blockly normalises the `media` option into `pathToMedia`.
+        expect(component.workspace.options.pathToMedia).toBe(
+            "assets/blockly/media/",
+        );
+    });
+
     it("should update the visual code and emit python code", () => {
         const currentCodeVisual = '{"a":1}';
         const previousCodeVisual = '{"a":2}';
