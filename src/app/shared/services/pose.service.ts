@@ -13,8 +13,6 @@ import {PoseTransfer} from "../types/pose-transfer";
 import {ApiService} from "./api.service";
 import {UrlConstants} from "./url.constants";
 import {MotorPosition} from "../types/motor-position";
-import {MotorService} from "./motor.service";
-import {motors} from "../types/motor-configuration";
 import {JointService} from "./joint.service";
 import {RosService} from "./ros-service/ros.service";
 import {
@@ -36,12 +34,10 @@ export class PoseService {
     private posesSubject: Subject<Pose[]> = new BehaviorSubject(this.poses);
     private poseIdToMotorPositions: Map<string, MotorPosition[]> = new Map();
     private poseIdToJointRad: Map<string, Record<string, number>> = new Map();
-    private currentMotorPositions: MotorPosition[];
     private latestJointRadByUrdf: Map<string, number> = new Map();
 
     constructor(
         private apiService: ApiService,
-        private motorService: MotorService,
         private jointService: JointService,
         private rosService: RosService,
     ) {
@@ -52,14 +48,6 @@ export class PoseService {
                 if (typeof rad === "number") next.set(name, rad);
             });
             this.latestJointRadByUrdf = next;
-        });
-        this.currentMotorPositions = motors
-            .filter((motor) => !motor.isMultiMotor)
-            .map((motor) => ({motorName: motor.motorName, position: 0}));
-        this.currentMotorPositions.forEach((motorPosition) => {
-            motorService
-                .getPositionObservable(motorPosition.motorName)
-                .subscribe((position) => (motorPosition.position = position));
         });
         this.getAllPosesFromDb().subscribe((poses) => {
             this.poses.unshift(...poses);
@@ -72,15 +60,7 @@ export class PoseService {
     }
 
     public saveCurrentPose(name: string): Observable<Pose> {
-        return this.jointService.loadJoints().pipe(
-            map((snapshot) => {
-                const joints: Record<string, number> = {};
-                for (const joint of snapshot.joints) {
-                    joints[joint.key] =
-                        this.latestJointRadByUrdf.get(joint.urdfJoint) ?? 0;
-                }
-                return joints;
-            }),
+        return this.currentJointRadians().pipe(
             switchMap((joints) =>
                 this.apiService
                     .post(`${UrlConstants.POSE}/joints`, {name, joints})
@@ -159,16 +139,19 @@ export class PoseService {
             });
     }
 
-    public updatePoseMotorPositions(poseId: string): Observable<void> {
-        const motorPositions = this.currentMotorPositions;
-        return this.updatePoseMotorPositionsInDb(poseId, motorPositions).pipe(
-            tap(() => {
-                this.poseIdToMotorPositions.set(
-                    poseId,
-                    structuredClone(motorPositions),
-                );
-                this.poseIdToJointRad.delete(poseId);
-            }),
+    public updatePoseFromCurrentJoints(poseId: string): Observable<void> {
+        return this.currentJointRadians().pipe(
+            switchMap((joints) =>
+                this.apiService
+                    .patch(`${UrlConstants.POSE}/${poseId}/joints`, {joints})
+                    .pipe(
+                        tap(() => {
+                            this.poseIdToJointRad.set(poseId, {...joints});
+                            this.poseIdToMotorPositions.delete(poseId);
+                        }),
+                        map(() => undefined),
+                    ),
+            ),
         );
     }
 
@@ -211,6 +194,19 @@ export class PoseService {
                 name: pose.name,
                 motorPositions: structuredClone(motorPositions),
             })),
+        );
+    }
+
+    private currentJointRadians(): Observable<Record<string, number>> {
+        return this.jointService.loadJoints().pipe(
+            map((snapshot) => {
+                const joints: Record<string, number> = {};
+                for (const joint of snapshot.joints) {
+                    joints[joint.key] =
+                        this.latestJointRadByUrdf.get(joint.urdfJoint) ?? 0;
+                }
+                return joints;
+            }),
         );
     }
 
@@ -268,16 +264,6 @@ export class PoseService {
 
     private deletePoseFromDb(poseId: string): Observable<any> {
         return this.apiService.delete(`${UrlConstants.POSE}/${poseId}`);
-    }
-
-    private updatePoseMotorPositionsInDb(
-        poseId: string,
-        motorPositions: MotorPosition[],
-    ): Observable<void> {
-        return this.apiService.patch(
-            `${UrlConstants.POSE}/${poseId}/motor-positions`,
-            {motorPositions},
-        );
     }
 
     private publishPoses() {

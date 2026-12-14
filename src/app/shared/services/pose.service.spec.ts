@@ -2,7 +2,6 @@ import {TestBed, fakeAsync, flush, tick} from "@angular/core/testing";
 
 import {PoseService} from "./pose.service";
 import {ApiService} from "./api.service";
-import {MotorService} from "./motor.service";
 import {Pose, PoseDTO} from "../types/pose";
 import {Subject, of} from "rxjs";
 import {JointService} from "./joint.service";
@@ -15,7 +14,6 @@ describe("PoseService", () => {
     const jointStates$ = new Subject<any>();
 
     let posesSubscriber: jasmine.Spy;
-    const indexLeftSubject: Subject<number> = new Subject();
 
     const pose1 = new Pose("pose-1", "id-1");
     const pose2 = new Pose("pose-2", "id-2");
@@ -26,11 +24,6 @@ describe("PoseService", () => {
             "ApiService",
             ["post", "get", "patch", "delete"],
         );
-        const motorServiceSpy: jasmine.SpyObj<MotorService> =
-            jasmine.createSpyObj("MotorService", [
-                "getPositionObservable",
-                "setPositions",
-            ]);
         const jointServiceSpy = jasmine.createSpyObj("JointService", [
             "loadJoints",
         ]);
@@ -95,10 +88,6 @@ describe("PoseService", () => {
                         useValue: apiServiceSpy,
                     },
                     {
-                        provide: MotorService,
-                        useValue: motorServiceSpy,
-                    },
-                    {
                         provide: JointService,
                         useValue: jointServiceSpy,
                     },
@@ -108,10 +97,6 @@ describe("PoseService", () => {
                     },
                 ],
             ],
-        });
-
-        motorServiceSpy.getPositionObservable.and.callFake((motorName) => {
-            return motorName == "index_left_stretch" ? indexLeftSubject : of();
         });
 
         poseService = TestBed.inject(PoseService);
@@ -259,14 +244,23 @@ describe("PoseService", () => {
         flush();
     }));
 
-    it("should update motor positions of the pose", () => {
+    it("should overwrite the pose from the current joint radians", () => {
         apiService.patch.and.returnValue(of(undefined));
 
-        poseService.updatePoseMotorPositions(pose2.poseId).subscribe();
+        jointStates$.next({
+            name: ["dof_index_left_stretch", "dof_index_right_stretch"],
+            position: [0.6, 0.7],
+        });
+        poseService.updatePoseFromCurrentJoints(pose2.poseId).subscribe();
 
         expect(apiService.patch).toHaveBeenCalledOnceWith(
-            `/pose/${pose2.poseId}/motor-positions`,
-            jasmine.objectContaining({motorPositions: jasmine.any(Array)}),
+            `/pose/${pose2.poseId}/joints`,
+            {
+                joints: {
+                    index_left_stretch: 0.6,
+                    index_right_stretch: 0.7,
+                },
+            },
         );
     });
 });
