@@ -11,7 +11,10 @@ import {
 import {FormControl, ReactiveFormsModule} from "@angular/forms";
 import {Observable, Subscription, map} from "rxjs";
 import {CameraSettings} from "../shared/types/camera-settings";
-import {CameraService} from "../shared/services/camera.service";
+import {
+    CameraService,
+    CameraStatusResponse,
+} from "../shared/services/camera.service";
 import {MotorService} from "../shared/services/motor.service";
 import {
     NgbDropdown,
@@ -86,6 +89,16 @@ interface OverlayAxis extends OverlayConnection {
 
 /** Scalars the models publish in degrees: head pose angles and gaze angles. */
 const DEGREE_SCALAR_NAMES = ["yaw", "pitch", "roll", "gaze_yaw", "gaze_pitch"];
+
+/**
+ * The MJPEG <img> fires its DOM load event only once, when the stream starts,
+ * so the camera frames shown in the diagnostic badge are counted from the
+ * frame sequence of GET /api/camera/status while the stream is live.
+ */
+export const CAMERA_STATUS_POLL_MS = 1000;
+
+/** One status sample may cover a burst; older frames fall out of the 5s window anyway. */
+const MAX_FRAMES_PER_CAMERA_STATUS_SAMPLE = 120;
 
 @Component({
     selector: "app-vision",
@@ -173,6 +186,13 @@ export class VisionComponent implements OnInit, OnDestroy {
     private nextDetectionSequence = 0;
     private imageIsLive = false;
     private reconfiguringTimer?: ReturnType<typeof setTimeout>;
+    private statusPollTimer?: ReturnType<typeof setTimeout>;
+    private statusPollingActive = false;
+    private statusPollInFlight = false;
+    private statusPollGeneration = 0;
+    /** Last `sequence` seen on /api/camera/status; undefined until the first sample. */
+    private lastStatusSequence?: number;
+    private lastStatusSampleAt?: number;
 
     /** Hand results written onto hand layers. Camera redraws do not increment this. */
     get appliedHandUpdates(): number {
@@ -409,6 +429,7 @@ export class VisionComponent implements OnInit, OnDestroy {
         this.cameraService.startCamera();
         this.imageSrc = this.cameraService.streamUrl();
         this.imageIsLive = true;
+        this.startStatusPolling();
         this.changeDetectorRef.markForCheck();
     }
 
@@ -417,6 +438,7 @@ export class VisionComponent implements OnInit, OnDestroy {
         this.cameraService.startCamera();
         this.imageSrc = this.cameraService.streamUrl(Date.now());
         this.imageIsLive = true;
+        this.startStatusPolling();
         this.changeDetectorRef.markForCheck();
     }
 
@@ -426,6 +448,7 @@ export class VisionComponent implements OnInit, OnDestroy {
         this.pendingDetections.clear();
         this.clearDisplayRefreshTimer();
         this.clearDetectionFlushTimer();
+        this.clearStatusPolling();
         this.clearDiagnostics();
         this.cameraErrorDetail = null;
         this.imageSrc = "../../assets/camera-placeholder.jpg";
@@ -461,9 +484,11 @@ export class VisionComponent implements OnInit, OnDestroy {
         this.pendingDetections.clear();
         this.clearDisplayRefreshTimer();
         this.clearDetectionFlushTimer();
+        this.clearStatusPolling();
         this.imageSrc = "../../assets/camera-error-image.svg";
         this.imageIsLive = false;
         this.clearDetections();
+        this.clearCameraFrameDiagnostics();
         this.cameraService.getCameraStatus().subscribe((status) => {
             if (!status) {
                 this.cameraErrorDetail =
@@ -865,9 +890,11 @@ export class VisionComponent implements OnInit, OnDestroy {
             this.pendingDetections.clear();
             this.clearDisplayRefreshTimer();
             this.clearDetectionFlushTimer();
+            this.clearStatusPolling();
             this.imageSrc = "../../assets/camera-error-image.svg";
             this.imageIsLive = false;
             this.clearDetections();
+            this.clearCameraFrameDiagnostics();
             return;
         }
 
@@ -1009,6 +1036,132 @@ export class VisionComponent implements OnInit, OnDestroy {
             cancelAnimationFrame(this.detectionFrame);
             this.detectionFrame = undefined;
         }
+    }
+
+    /**
+     * The MJPEG <img> load event fires once, when the stream starts, so from
+     * then on the frame count comes from the frame sequence the camera service
+     * reports on /api/camera/status.
+     */
+    private startStatusPolling(): void {
+        // A restarted stream gets a fresh loop, anchored on its own sequence.
+        this.clearStatusPolling();
+        this.statusPollingActive = true;
+        this.pollCameraStatus();
+    }
+
+    private pollCameraStatus(): void {
+        if (!this.statusPollingActive || this.statusPollInFlight) return;
+        this.statusPollInFlight = true;
+        const generation = this.statusPollGeneration;
+        // One sample per poll: an overlapping response is dropped instead of
+        // counting the same sequence twice.
+        const finish = (status: CameraStatusResponse | null) => {
+            if (generation !== this.statusPollGeneration) return;
+            this.statusPollInFlight = false;
+            if (!this.statusPollingActive) return;
+            this.applyCameraStatus(status);
+            this.scheduleStatusPoll();
+        };
+        this.cameraService.getCameraStatus().subscribe({
+            next: finish,
+            error: () => finish(null),
+        });
+    }
+
+    private scheduleStatusPoll(): void {
+        if (!this.statusPollingActive) return;
+        if (this.statusPollTimer !== undefined) {
+            clearTimeout(this.statusPollTimer);
+        }
+        this.statusPollTimer = setTimeout(() => {
+            this.statusPollTimer = undefined;
+            this.pollCameraStatus();
+        }, CAMERA_STATUS_POLL_MS);
+    }
+
+    private applyCameraStatus(status: CameraStatusResponse | null): void {
+        if (!status) {
+            // Service unreachable: there is no sequence to follow, and the
+            // counts already collected age out of the window on their own.
+            this.resetStatusSequence();
+            return;
+        }
+        if (
+            status.available !== true ||
+            !Number.isFinite(status.sequence) ||
+            !this.imageIsLive
+        ) {
+            this.resetStatusSequence();
+            // The HTTP stream has no load events after the first one, so a
+            // camera that reports itself unavailable cannot have produced the
+            // frames counted from its sequence. Base64 frames from rosbridge
+            // keep their own count.
+            if (!this.imageSrc?.startsWith("data:image")) {
+                this.clearCameraFrameDiagnostics();
+            }
+            return;
+        }
+
+        const sequence = status.sequence;
+        const now = Date.now();
+        if (this.lastStatusSequence === undefined) {
+            // First sample only anchors the counter: frames produced before the
+            // poll started are not "frames in the last 5s".
+            this.lastStatusSequence = sequence;
+        } else if (sequence > this.lastStatusSequence) {
+            const delta = Math.min(
+                sequence - this.lastStatusSequence,
+                MAX_FRAMES_PER_CAMERA_STATUS_SAMPLE,
+            );
+            this.pushCameraFrameTimes(
+                delta,
+                this.lastStatusSampleAt ?? now,
+                now,
+            );
+            this.lastStatusSequence = sequence;
+        } else if (sequence < this.lastStatusSequence) {
+            // The camera node restarted and counts from zero again.
+            this.lastStatusSequence = sequence;
+        }
+        this.lastStatusSampleAt = now;
+        this.updateDiagnostics();
+        this.changeDetectorRef.markForCheck();
+    }
+
+    /** Spread a burst over the sampling interval so the window drains evenly. */
+    private pushCameraFrameTimes(
+        delta: number,
+        since: number,
+        now: number,
+    ): void {
+        const span = Math.max(0, now - since);
+        for (let index = 0; index < delta; index += 1) {
+            const offset = span === 0 ? 0 : (span * (index + 1)) / delta;
+            this.cameraFrameTimes.push(Math.round(since + offset));
+        }
+    }
+
+    private resetStatusSequence(): void {
+        this.lastStatusSequence = undefined;
+        this.lastStatusSampleAt = undefined;
+    }
+
+    private clearStatusPolling(): void {
+        this.statusPollingActive = false;
+        this.statusPollGeneration += 1;
+        this.statusPollInFlight = false;
+        this.resetStatusSequence();
+        if (this.statusPollTimer !== undefined) {
+            clearTimeout(this.statusPollTimer);
+            this.statusPollTimer = undefined;
+        }
+    }
+
+    private clearCameraFrameDiagnostics(): void {
+        this.cameraFrameTimes = [];
+        this.updateDiagnostics();
+        this.changeDetectorRef.markForCheck();
     }
 
     private clearDiagnostics() {
