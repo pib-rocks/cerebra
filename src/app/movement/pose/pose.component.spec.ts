@@ -30,7 +30,7 @@ describe("PoseComponent", () => {
             "renamePose",
             "deletePose",
             "applyPose",
-            "updatePoseMotorPositions",
+            "updatePoseFromCurrentJoints",
         ]);
 
         const modalServiceSpy = jasmine.createSpyObj("ModalService", ["open"]);
@@ -160,23 +160,23 @@ describe("PoseComponent", () => {
         expect(component.selectedPoseId).toEqual(pose3.poseId);
     });
 
-    it("should prompt before updating motor positions of the selected pose", () => {
+    it("should prompt before overwriting the selected pose from current joints", () => {
         component.requestUpdatePose(pose1);
 
         expect(component.selectedPoseId).toEqual(pose1.poseId);
         expect(component.pendingUpdatePose).toEqual(pose1);
-        expect(poseService.updatePoseMotorPositions).not.toHaveBeenCalled();
+        expect(poseService.updatePoseFromCurrentJoints).not.toHaveBeenCalled();
     });
 
-    it("should update motor positions after confirmation", () => {
-        poseService.updatePoseMotorPositions.and.returnValue(of(undefined));
+    it("should update the pose from current joints after confirmation", () => {
+        poseService.updatePoseFromCurrentJoints.and.returnValue(of(undefined));
 
         component.requestUpdatePose(pose1);
-        component.confirmUpdatePoseMotorPositions();
+        component.confirmUpdatePoseFromCurrentJoints();
 
-        expect(poseService.updatePoseMotorPositions).toHaveBeenCalledOnceWith(
-            pose1.poseId,
-        );
+        expect(
+            poseService.updatePoseFromCurrentJoints,
+        ).toHaveBeenCalledOnceWith(pose1.poseId);
         expect(component.selectedPoseId).toEqual(pose1.poseId);
         expect(component.pendingUpdatePose).toBeUndefined();
         expect(matSnackBarService.open).toHaveBeenCalledOnceWith(
@@ -186,11 +186,11 @@ describe("PoseComponent", () => {
         );
     });
 
-    it("should not update motor positions when update confirmation is cancelled", () => {
+    it("should not update the pose when update confirmation is cancelled", () => {
         component.requestUpdatePose(pose1);
         component.cancelUpdatePoseMotorPositions();
 
-        expect(poseService.updatePoseMotorPositions).not.toHaveBeenCalled();
+        expect(poseService.updatePoseFromCurrentJoints).not.toHaveBeenCalled();
         expect(component.pendingUpdatePose).toBeUndefined();
     });
 
@@ -204,14 +204,14 @@ describe("PoseComponent", () => {
         expect(poseService.renamePose).not.toHaveBeenCalled();
     });
 
-    it("should not update motor positions for a non-deletable, non-Startup/Resting pose", () => {
+    it("should not update a non-deletable, non-Startup/Resting pose", () => {
         const nonDeletablePose = new Pose(
             "Calibration",
             "id-calibration",
             false,
         );
         component.requestUpdatePose(nonDeletablePose);
-        expect(poseService.updatePoseMotorPositions).not.toHaveBeenCalled();
+        expect(poseService.updatePoseFromCurrentJoints).not.toHaveBeenCalled();
         expect(component.pendingUpdatePose).toBeUndefined();
     });
 });
