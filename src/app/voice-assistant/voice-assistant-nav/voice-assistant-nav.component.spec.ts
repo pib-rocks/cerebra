@@ -534,6 +534,64 @@ describe("VoiceAssistantNavComponent (zoneless)", () => {
         ).toBeNull();
         TestBed.inject(NgbModal).dismissAll();
     });
+
+    it("edits the personality the deep link points at before the list arrives", async () => {
+        // A reload on /voice-assistant/<uuid>/chat/<id> fetches only that one
+        // personality, so the sidebar list has not emitted yet and
+        // selectedPersonalityId is still empty when the dialog opens.
+        const personalities: VoiceAssistant[] = [];
+        await TestBed.configureTestingModule({
+            imports: [RouterTestingModule, VoiceAssistantNavComponent],
+            providers: [
+                provideZonelessChangeDetection(),
+                ...navProviders(personalities),
+            ],
+        }).compileComponents();
+        const deepLinked = new VoiceAssistant(
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "Deep Link",
+            "Female",
+            0.8,
+            "Identity from the deep link",
+        );
+        personalities.push(deepLinked);
+        const router = TestBed.inject(Router);
+        spyOnProperty(router, "url").and.returnValue(
+            `/voice-assistant/${deepLinked.getUUID()}/chat/1`,
+        );
+        const navigate = spyOn(router, "navigate").and.resolveTo(true);
+        const fixture = TestBed.createComponent(VoiceAssistantNavComponent);
+
+        await fixture.whenStable();
+
+        expect(fixture.componentInstance.selectedPersonalityId).toBe("");
+        expect(navigate).not.toHaveBeenCalled();
+
+        openDescriptionEditor(fixture);
+        await fixture.whenStable();
+
+        const editor = descriptionModal()?.querySelector(
+            "#textarea-personality",
+        ) as HTMLTextAreaElement | null;
+        expect(editor).not.toBeNull();
+        expect(editor?.value).toBe("Identity from the deep link");
+        const service = TestBed.inject(
+            VoiceAssistantService,
+        ) as jasmine.SpyObj<VoiceAssistantService>;
+        expect(service.getPersonality).toHaveBeenCalledWith(
+            deepLinked.getUUID(),
+        );
+
+        // Close through the editor's own Cancel and let ng-bootstrap finish
+        // its hide transition, so no modal outlives this spec.
+        (
+            descriptionModal()?.querySelector(
+                "#personality-description-cancel",
+            ) as HTMLButtonElement
+        ).click();
+        await settle(fixture);
+        expect(descriptionModal()).toBeNull();
+    });
 });
 
 function navElements(): SidebarElement[] {

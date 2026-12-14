@@ -79,7 +79,7 @@
         </div>
     </div>
     <app-personality-description
-        [personalityId]="selectedPersonalityId"
+        [personalityId]="activePersonalityId()"
         (saved)="onDescriptionSaved()"
         (cancelled)="onDescriptionCancelled()"></app-personality-description>
 </ng-template>

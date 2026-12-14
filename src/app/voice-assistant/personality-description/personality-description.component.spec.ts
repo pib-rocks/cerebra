@@ -1,3 +1,4 @@
+import {provideZonelessChangeDetection} from "@angular/core";
 import {
     ComponentFixture,
     TestBed,
@@ -327,3 +328,242 @@ describe("PersonalityDescriptionComponent", () => {
         ).toContain("system prompt");
     });
 });
+
+/**
+ * PR-2423: the header hands the dialog a personality id, and the personality
+ * itself may arrive later (deep link, list still loading). These specs run
+ * without zone.js so a refreshed textarea also proves the dialog asks for a
+ * change detection pass of its own.
+ */
+describe("PersonalityDescriptionComponent (zoneless)", () => {
+    function loadedPersonality(
+        description = "FakeDescription",
+    ): VoiceAssistant {
+        return new VoiceAssistant(
+            PERSONALITY_ID,
+            "FakeName",
+            "Female",
+            1.5,
+            description,
+        );
+    }
+
+    interface Setup {
+        fixture: ComponentFixture<PersonalityDescriptionComponent>;
+        component: PersonalityDescriptionComponent;
+        service: jasmine.SpyObj<VoiceAssistantService>;
+        personalities: VoiceAssistant[];
+        personalitiesSubject: BehaviorSubject<VoiceAssistant[]>;
+    }
+
+    async function setup(options?: {
+        personalityId?: string;
+        personalities?: VoiceAssistant[];
+    }): Promise<Setup> {
+        const personalityId = options?.personalityId ?? PERSONALITY_ID;
+        const personalities = [...(options?.personalities ?? [])];
+        const personalitiesSubject = new BehaviorSubject<VoiceAssistant[]>([
+            ...personalities,
+        ]);
+        const service = createServiceSpy<VoiceAssistantService>(
+            "VoiceAssistantService",
+            [
+                "getPersonality",
+                "updatePersonalityById",
+                "deletePersonalityById",
+                "getAllPersonalities",
+            ],
+            {personalitiesSubject},
+        );
+        service.getPersonality.and.callFake((id: string) =>
+            personalities.find((item) => item.getUUID() === id),
+        );
+
+        await TestBed.configureTestingModule({
+            imports: [
+                HttpClientTestingModule,
+                FormsModule,
+                RouterTestingModule,
+                VoiceAssistantNavComponent,
+                MarkdownModule.forRoot(),
+            ],
+            providers: [
+                provideZonelessChangeDetection(),
+                {provide: VoiceAssistantService, useValue: service},
+                {
+                    provide: TokenService,
+                    useValue: {
+                        tokenStatus$: new BehaviorSubject({
+                            tokenExists: true,
+                            tokenActive: true,
+                        }),
+                    },
+                },
+                {
+                    provide: Router,
+                    useValue: {
+                        get url() {
+                            return "/test-url";
+                        },
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        const fixture = TestBed.createComponent(
+            PersonalityDescriptionComponent,
+        );
+        fixture.componentRef.setInput("personalityId", personalityId);
+        await fixture.whenStable();
+
+        return {
+            fixture,
+            component: fixture.componentInstance,
+            service,
+            personalities,
+            personalitiesSubject,
+        };
+    }
+
+    it("shows the description that arrives after the dialog opened", async () => {
+        const {
+            fixture,
+            component,
+            service,
+            personalities,
+            personalitiesSubject,
+        } = await setup();
+
+        expect(identityTextarea(fixture).value).toBe("");
+
+        personalities.push(loadedPersonality("Loaded after opening"));
+        personalitiesSubject.next([...personalities]);
+        await fixture.whenStable();
+
+        expect(component.personality?.getUUID()).toBe(PERSONALITY_ID);
+        expect(identityTextarea(fixture).value).toBe("Loaded after opening");
+
+        saveButton(fixture).click();
+
+        expect(service.updatePersonalityById).toHaveBeenCalledTimes(1);
+        expect(
+            service.updatePersonalityById.calls.argsFor(0)[0].description,
+        ).toBe("Loaded after opening");
+    });
+
+    it("loads the personality when the id arrives after the dialog opened", async () => {
+        const {fixture, component} = await setup({
+            personalityId: "",
+            personalities: [loadedPersonality()],
+        });
+
+        expect(identityTextarea(fixture).value).toBe("");
+        expect(component.personality).toBeUndefined();
+
+        fixture.componentRef.setInput("personalityId", PERSONALITY_ID);
+        await fixture.whenStable();
+
+        expect(component.personality?.getUUID()).toBe(PERSONALITY_ID);
+        expect(identityTextarea(fixture).value).toBe("FakeDescription");
+    });
+
+    it("keeps Save disabled and writes nothing while the personality is unknown", async () => {
+        const {fixture, component, service} = await setup();
+        const saved = spyOn(component.saved, "emit");
+
+        const button = saveButton(fixture);
+        expect(button.disabled).toBeTrue();
+
+        button.click();
+        component.saveDescription();
+        await fixture.whenStable();
+
+        expect(service.updatePersonalityById).not.toHaveBeenCalled();
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    it("keeps an unsaved edit when the personality list arrives late", async () => {
+        const {
+            fixture,
+            component,
+            service,
+            personalities,
+            personalitiesSubject,
+        } = await setup();
+
+        typeIntoIdentity(fixture, "Mein Text");
+        await fixture.whenStable();
+        expect(component.textAreaContent).toBe("Mein Text");
+
+        personalities.push(loadedPersonality());
+        personalitiesSubject.next([...personalities]);
+        await fixture.whenStable();
+
+        expect(component.personality?.getUUID()).toBe(PERSONALITY_ID);
+        expect(identityTextarea(fixture).value).toBe("Mein Text");
+        expect(service.updatePersonalityById).not.toHaveBeenCalled();
+
+        cancelButton(fixture).click();
+        await fixture.whenStable();
+
+        expect(component.textAreaContent).toBe("FakeDescription");
+        expect(identityTextarea(fixture).value).toBe("FakeDescription");
+        expect(service.updatePersonalityById).not.toHaveBeenCalled();
+
+        // Cancel dropped the edit, so the dialog follows the list again.
+        personalities[0].description = "Changed elsewhere";
+        personalitiesSubject.next([...personalities]);
+        await fixture.whenStable();
+
+        expect(identityTextarea(fixture).value).toBe("Changed elsewhere");
+    });
+
+    it("writes a copy and leaves the loaded personality untouched", async () => {
+        const original = loadedPersonality();
+        const {fixture, service} = await setup({personalities: [original]});
+
+        typeIntoIdentity(fixture, "Neu geschrieben");
+        saveButton(fixture).click();
+        await fixture.whenStable();
+
+        expect(service.updatePersonalityById).toHaveBeenCalledTimes(1);
+        const written = service.updatePersonalityById.calls.argsFor(0)[0];
+        expect(written).not.toBe(original);
+        expect(written.getUUID()).toBe(PERSONALITY_ID);
+        expect(written.description).toBe("Neu geschrieben");
+        expect(original.description).toBe("FakeDescription");
+    });
+});
+
+function identityTextarea(
+    fixture: ComponentFixture<PersonalityDescriptionComponent>,
+): HTMLTextAreaElement {
+    const field = fixture.nativeElement.querySelector("#textarea-personality");
+    expect(field).not.toBeNull();
+    return field as HTMLTextAreaElement;
+}
+
+function saveButton(
+    fixture: ComponentFixture<PersonalityDescriptionComponent>,
+): HTMLButtonElement {
+    return fixture.nativeElement.querySelector(
+        "#personality-description-save",
+    ) as HTMLButtonElement;
+}
+
+function cancelButton(
+    fixture: ComponentFixture<PersonalityDescriptionComponent>,
+): HTMLButtonElement {
+    return fixture.nativeElement.querySelector(
+        "#personality-description-cancel",
+    ) as HTMLButtonElement;
+}
+
+function typeIntoIdentity(
+    fixture: ComponentFixture<PersonalityDescriptionComponent>,
+    value: string,
+): void {
+    const field = identityTextarea(fixture);
+    field.value = value;
+    field.dispatchEvent(new Event("input"));
+}

@@ -33,6 +33,7 @@
             data-test="BTN_Save_Identity"
             type="button"
             class="btn btn-regular"
+            [disabled]="!personality"
             (click)="saveDescription()">
             Save
         </button>
