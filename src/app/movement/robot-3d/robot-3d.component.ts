@@ -100,6 +100,8 @@ export function trajectoryPointPositionsRad(
             mode="command"
             model-url="/api/robot-model/model.json"
             catalogue-url="/api/robot-model/catalogue.json"
+            eyes-url="assets/robot-view/pib-eyes.gif"
+            hardware-url="assets/robot-view/hardware-meshes.glb"
             ik-url="/api/kinematics/inverse"
             poses-url="/api/pose"
             [class.d-none]="loadError"></pib-robot-view>
