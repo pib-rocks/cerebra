@@ -24,6 +24,7 @@ import {
     jointStateStampMs,
     jointTelemetryHasValues,
     jointTrajectoryFromCommandMotors,
+    jointTrajectoryFromCommandValues,
     trajectoryPointPositionsRad,
 } from "./robot-3d.component";
 
@@ -137,11 +138,19 @@ describe("Robot3DComponent", () => {
         apiService = jasmine.createSpyObj("ApiService", ["get"]);
         apiService.get.and.returnValue(
             of({
-                motors: [
+                variant: "pib5advanced",
+                joints: [
                     {
-                        name: "head_pan",
-                        rotationRangeMin: -9000,
-                        rotationRangeMax: 9000,
+                        key: "turn_head_motor",
+                        urdfJoint: "dof_turn_head_motor",
+                        minRad: -1.5708,
+                        maxRad: 1.5708,
+                        zeroRad: 0,
+                        mechanicalMinRad: -1.5708,
+                        mechanicalMaxRad: 1.5708,
+                        verified: true,
+                        source: "cad",
+                        variant: "pib5advanced",
                     },
                 ],
             }),
@@ -240,11 +249,11 @@ describe("Robot3DComponent", () => {
         expect(viewer.getAttribute("mode")).toBe("command");
     });
 
-    it("sets motor limits on the viewer when the model is ready", () => {
+    it("sets joint limits on the viewer when the model is ready", () => {
         viewer.dispatchEvent(new CustomEvent("ready"));
 
-        expect(viewer.limits).toEqual({
-            head_pan: {minDeg: -90, maxDeg: 90},
+        expect(viewer.jointLimits).toEqual({
+            dof_turn_head_motor: {min: -1.5708, max: 1.5708},
         });
     });
 
@@ -270,10 +279,12 @@ describe("Robot3DComponent", () => {
         });
     });
 
-    it("hands the robot's motor names to the viewer for the consistency check", () => {
-        viewer.dispatchEvent(new CustomEvent("ready"));
-
-        expect(viewer.setExpectedMotors).toHaveBeenCalledWith(["head_pan"]);
+    it("gives the viewer the catalogue instead of a motor consistency list", () => {
+        expect(viewer.getAttribute("catalogue-url")).toBe(
+            "/api/robot-model/catalogue.json",
+        );
+        expect(viewer.getAttribute("mapping-url")).toBeNull();
+        expect(viewer.setExpectedMotors).not.toHaveBeenCalled();
     });
 
     it("confirms a successful command and logs audit data", () => {
@@ -297,14 +308,42 @@ describe("Robot3DComponent", () => {
 
         expect(applyJointTrajectory).toHaveBeenCalledOnceWith(
             jointTrajectoryFromCommandMotors(detail.motors),
+            false,
         );
         expect(viewer.confirmCommand).toHaveBeenCalledWith("cmd-1");
         expect(console.info).toHaveBeenCalledWith("command", {
             commandId: "cmd-1",
             joints: {head_pan: 0.5},
             source: "ui",
+            units: "centideg",
             ok: true,
         });
+    });
+
+    it("sends a native command as joint radians without motor conversion", () => {
+        const detail = {
+            commandId: "native-1",
+            values: {dof_turn_head_motor: 0.4, dof_wrist_left: -0.2},
+            motors: {},
+            native: true,
+            source: "ui",
+        } as CommandRequestDetail;
+
+        viewer.dispatchEvent(
+            new CustomEvent("commandrequest", {detail, cancelable: true}),
+        );
+
+        expect(applyJointTrajectory).toHaveBeenCalledOnceWith(
+            jointTrajectoryFromCommandValues(detail.values),
+            true,
+        );
+        const trajectory = applyJointTrajectory.calls.mostRecent()
+            .args[0] as ReturnType<typeof jointTrajectoryFromCommandValues>;
+        expect(trajectory.joint_names).toEqual([
+            "dof_turn_head_motor",
+            "dof_wrist_left",
+        ]);
+        expect(trajectory.points[0].positions).toEqual([0.4, -0.2]);
     });
 
     it("renders command errors as an overlay without displacing the 3D viewer", () => {

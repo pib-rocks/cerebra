@@ -178,12 +178,15 @@ export function getJointPositionOnHost(
 export function applyJointTrajectoryOnHost(
     host: RosOneShotServiceHost,
     jointTrajectory: JointTrajectoryMessage,
+    positionsAreRad = false,
 ): Observable<void> {
     const rosJointTrajectory: JointTrajectoryMessage = {
         ...jointTrajectory,
         points: (jointTrajectory.points ?? []).map((point) => ({
             ...point,
-            positions: (point.positions ?? []).map(centidegToRad),
+            positions: (point.positions ?? []).map((position) =>
+                positionsAreRad ? position : centidegToRad(position),
+            ),
         })),
     };
     return callRosServiceVoidWhenSuccessful$(

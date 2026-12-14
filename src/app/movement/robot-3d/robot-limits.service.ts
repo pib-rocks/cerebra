@@ -1,44 +1,53 @@
 import {Injectable} from "@angular/core";
-import {Observable, catchError, map, of, shareReplay} from "rxjs";
-import {ApiService} from "src/app/shared/services/api.service";
-import {UrlConstants} from "src/app/shared/services/url.constants";
-import {MotorDTO} from "src/app/shared/types/motor-dto";
+import {Observable, map, of} from "rxjs";
+import {JointDTO, JointService} from "src/app/shared/services/joint.service";
 
-export type RobotMotorLimitsMap = Record<
-    string,
-    {minDeg: number; maxDeg: number}
->;
+export interface JointLimitRad {
+    min: number;
+    max: number;
+}
 
+export interface RobotJointLimits {
+    variant: string;
+    byKey: Record<string, JointLimitRad>;
+    byUrdf: Record<string, JointLimitRad>;
+    joints: JointDTO[];
+}
+
+/**
+ * The operational range of the 26 joints in radians. The backend already intersects the CAD range
+ * with the servo soft range in `/joints`; Cerebra only keys it for the viewer (URDF name) and for
+ * the pose API (stable joint key).
+ */
 @Injectable()
 export class RobotLimitsService {
-    private cache: RobotMotorLimitsMap | null = null;
-    private load$?: Observable<RobotMotorLimitsMap>;
+    private cache: RobotJointLimits | null = null;
+    private load$?: Observable<RobotJointLimits>;
 
-    constructor(private readonly apiService: ApiService) {}
+    constructor(private readonly jointService: JointService) {}
 
     /** One HTTP fetch per tab open; reused for every subscriber on this instance. */
-    loadLimits(): Observable<RobotMotorLimitsMap> {
+    loadLimits(): Observable<RobotJointLimits> {
         if (this.cache != null) {
             return of(this.cache);
         }
         if (this.load$ == null) {
-            this.load$ = this.apiService.get(UrlConstants.MOTOR).pipe(
-                map((dto: {motors: MotorDTO[]}) => {
-                    const limits: RobotMotorLimitsMap = {};
-                    for (const motor of dto.motors ?? []) {
-                        limits[motor.name] = {
-                            minDeg: motor.rotationRangeMin / 100,
-                            maxDeg: motor.rotationRangeMax / 100,
-                        };
+            this.load$ = this.jointService.loadJoints().pipe(
+                map((snapshot) => {
+                    const limits: RobotJointLimits = {
+                        variant: snapshot.variant,
+                        byKey: {},
+                        byUrdf: {},
+                        joints: snapshot.joints,
+                    };
+                    for (const joint of snapshot.joints) {
+                        const range = {min: joint.minRad, max: joint.maxRad};
+                        limits.byKey[joint.key] = range;
+                        limits.byUrdf[joint.urdfJoint] = range;
                     }
                     this.cache = limits;
                     return limits;
                 }),
-                catchError(() => {
-                    this.cache = {};
-                    return of({});
-                }),
-                shareReplay({bufferSize: 1, refCount: false}),
             );
         }
         return this.load$;

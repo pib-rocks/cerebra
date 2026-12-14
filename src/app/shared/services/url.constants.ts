@@ -3,6 +3,7 @@ export enum UrlConstants {
     CHAT = "/voice-assistant/chat",
     CHAT_CHANNEL = "/voice-assistant/channel",
     MOTOR = "/motor",
+    JOINTS = "/joints",
     CAMERA = "/camera-settings",
     CAMERA_STREAM = "/api/camera/stream",
     CAMERA_SNAPSHOT = "/api/camera/snapshot",
