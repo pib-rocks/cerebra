@@ -118,6 +118,7 @@ export class ProgramWorkspaceComponent
         this.workspace = Blockly.inject("blocklyDiv", {
             toolbox: this.toolbox,
             theme: this.customTheme,
+            media: "assets/blockly/media/",
         });
 
         this.observer = new ResizeObserver(() => {
