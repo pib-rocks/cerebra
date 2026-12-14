@@ -22,15 +22,13 @@ import {
 } from "src/app/shared/types/channel-router";
 import {createServiceSpy} from "src/app/shared/testing/create-service-spy";
 
+const PERSONALITY_ID = "01234567-0123-0123-0123-0123456789ab";
+
 describe("PersonalityDescriptionComponent", () => {
     let component: PersonalityDescriptionComponent;
     let fixture: ComponentFixture<PersonalityDescriptionComponent>;
 
     let _voiceAssistantService: jasmine.SpyObj<VoiceAssistantService>;
-
-    let _fakePersonality: VoiceAssistant;
-
-    let _router: Router;
 
     beforeEach(async () => {
         // PC-72: service doubles are built with createServiceSpy - the subject
@@ -53,7 +51,7 @@ describe("PersonalityDescriptionComponent", () => {
             );
         voiceAssistantServiceSpy.getPersonality.and.returnValue(
             new VoiceAssistant(
-                "01234567-0123-0123-0123-0123456789ab",
+                PERSONALITY_ID,
                 "FakeName",
                 "Female",
                 1.5,
@@ -100,29 +98,28 @@ describe("PersonalityDescriptionComponent", () => {
         _voiceAssistantService = TestBed.inject(
             VoiceAssistantService,
         ) as jasmine.SpyObj<VoiceAssistantService>;
-        _router = TestBed.inject(Router);
         fixture = TestBed.createComponent(PersonalityDescriptionComponent);
         component = fixture.componentInstance;
-        component.personalityId = "01234567-0123-0123-0123-0123456789ab";
-        _fakePersonality = new VoiceAssistant(
-            "1234",
-            "fakePersonality",
-            "Female",
-            0.8,
-            "Fake test personality",
-        );
-        component.personality = new VoiceAssistant(
-            "",
-            "Test",
-            "Male",
-            0.3,
-            "Testdesc2",
-        );
+        component.personalityId = PERSONALITY_ID;
         fixture.detectChanges();
     });
 
+    function textarea(): HTMLTextAreaElement {
+        return fixture.nativeElement.querySelector(
+            "#textarea-personality",
+        ) as HTMLTextAreaElement;
+    }
+
+    function type(value: string): void {
+        const field = textarea();
+        field.value = value;
+        field.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+    }
+
     it("should create", () => {
         expect(component).toBeTruthy();
+        expect(TestBed.inject(Router).url).toBe("/test-url");
     });
 
     it("renders only the identity editor, without the obsolete Chat/Personality toggle", () => {
@@ -130,10 +127,7 @@ describe("PersonalityDescriptionComponent", () => {
         expect(
             host.querySelector("#personality-description-editor"),
         ).not.toBeNull();
-        expect(
-            (host.querySelector("#textarea-personality") as HTMLTextAreaElement)
-                .value,
-        ).toBe("FakeDescription");
+        expect(textarea().value).toBe("FakeDescription");
         expect(
             host.querySelector(
                 "#personality-description-toggle-voice-assistant",
@@ -144,53 +138,123 @@ describe("PersonalityDescriptionComponent", () => {
         expect(host.querySelector("a")).toBeNull();
     });
 
-    it("loads the personality given by the header and autosaves typed identity text", fakeAsync(() => {
+    it("loads the personality given by the header", () => {
         expect(_voiceAssistantService.getPersonality).toHaveBeenCalledWith(
-            "01234567-0123-0123-0123-0123456789ab",
+            PERSONALITY_ID,
         );
-        const textarea = fixture.nativeElement.querySelector(
-            "#textarea-personality",
-        ) as HTMLTextAreaElement;
-        textarea.value = "Du bist pib.";
-        textarea.dispatchEvent(new Event("input"));
-        tick(1000);
-
-        expect(_voiceAssistantService.updatePersonalityById).toHaveBeenCalled();
-        expect(component.personality?.description).toBe("Du bist pib.");
-    }));
-
-    it("should change the description of the personality when calling updateDescription", () => {
-        const spyUpdateDescription = spyOn(
-            component,
-            "updateDescription",
-        ).and.callThrough();
-        component.personality = new VoiceAssistant(
-            "",
-            "Test",
-            "Male",
-            0.3,
-            "Testdesc2",
-        );
-        component.textAreaContent = "Testdesc2";
-        component.updateDescription();
-        expect(spyUpdateDescription).toHaveBeenCalled();
-        expect(component.personality.description).toBe("Testdesc2");
+        expect(component.personality?.getUUID()).toBe(PERSONALITY_ID);
+        expect(component.textAreaContent).toBe("FakeDescription");
     });
 
-    it("saves the SOUL text after the debounce", fakeAsync(() => {
-        const personality = new VoiceAssistant(
-            "1234",
-            "fakePersonality",
-            "Female",
-            0.8,
-            "old soul",
-        );
-        component.personality = personality;
-        component.textAreaContent = "Du bist pib.";
-        component.updateDescription();
+    it("offers exactly the two explicit actions Save and Cancel", () => {
+        const host = fixture.nativeElement as HTMLElement;
+        const buttons = Array.from(
+            host.querySelectorAll("#personality-description-actions button"),
+        ) as HTMLButtonElement[];
+        expect(buttons.map((button) => button.id)).toEqual([
+            "personality-description-save",
+            "personality-description-cancel",
+        ]);
+        expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+            "Save",
+            "Cancel",
+        ]);
+        expect(buttons.map((button) => button.type)).toEqual([
+            "button",
+            "button",
+        ]);
+    });
+
+    it("writes nothing while the user types, however long they wait", fakeAsync(() => {
+        type("Du bist pib.");
+
+        expect(component.textAreaContent).toBe("Du bist pib.");
+        expect(textarea().value).toBe("Du bist pib.");
         tick(1000);
-        expect(_voiceAssistantService.updatePersonalityById).toHaveBeenCalled();
-        expect(personality.description).toBe("Du bist pib.");
+        tick(5000);
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+        expect(component.personality?.description).toBe("FakeDescription");
+    }));
+
+    it("keeps no timer that could write after the dialog is dismissed", fakeAsync(() => {
+        type("Du bist pib.");
+
+        fixture.destroy();
+        tick(5000);
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+    }));
+
+    it("saves the visible text exactly once when Save is clicked", () => {
+        const saved = spyOn(component.saved, "emit");
+        type("Du bist pib.");
+
+        (
+            fixture.nativeElement.querySelector(
+                "#personality-description-save",
+            ) as HTMLButtonElement
+        ).click();
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).toHaveBeenCalledTimes(1);
+        const written =
+            _voiceAssistantService.updatePersonalityById.calls.argsFor(0)[0];
+        expect(written.getUUID()).toBe(PERSONALITY_ID);
+        expect(written.description).toBe("Du bist pib.");
+        expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not write a second time after Save", fakeAsync(() => {
+        type("Du bist pib.");
+        (
+            fixture.nativeElement.querySelector(
+                "#personality-description-save",
+            ) as HTMLButtonElement
+        ).click();
+        tick(5000);
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).toHaveBeenCalledTimes(1);
+    }));
+
+    it("cancel discards the edit, restores the loaded text and writes nothing", fakeAsync(() => {
+        const cancelled = spyOn(component.cancelled, "emit");
+        type("verworfen");
+
+        (
+            fixture.nativeElement.querySelector(
+                "#personality-description-cancel",
+            ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+        tick(5000);
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+        expect(cancelled).toHaveBeenCalledTimes(1);
+        expect(component.personality?.description).toBe("FakeDescription");
+        expect(component.textAreaContent).toBe("FakeDescription");
+        expect(textarea().value).toBe("FakeDescription");
+    }));
+
+    it("does not mutate the loaded description while the edit is pending", fakeAsync(() => {
+        const personality = component.personality as VoiceAssistant;
+        const loaded = personality.clone();
+
+        type("nur lokal");
+
+        expect(personality.description).toBe("FakeDescription");
+        expect(personality).toEqual(loaded);
+        tick(5000);
+        expect(personality.description).toBe("FakeDescription");
     }));
 
     it("keeps the same identity text when the channel switches", () => {

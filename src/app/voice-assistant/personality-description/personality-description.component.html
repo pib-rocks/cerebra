@@ -25,4 +25,24 @@
         placeholder="The personality's identity"
         [value]="textAreaContent"
         (input)="onIdentityInput($event)"></textarea>
+    <div
+        class="identity-actions"
+        id="personality-description-actions">
+        <button
+            id="personality-description-save"
+            data-test="BTN_Save_Identity"
+            type="button"
+            class="btn btn-regular"
+            (click)="saveDescription()">
+            Save
+        </button>
+        <button
+            id="personality-description-cancel"
+            data-test="BTN_Cancel_Identity"
+            type="button"
+            class="btn btn-regular"
+            (click)="cancelDescription()">
+            Cancel
+        </button>
+    </div>
 </div>
