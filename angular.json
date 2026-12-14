@@ -30,6 +30,11 @@
 								"glob": "**/*",
 								"input": "node_modules/blockly/media",
 								"output": "assets/blockly/media"
+							},
+							{
+								"glob": "**/*",
+								"input": "node_modules/@pib/robot-view/assets",
+								"output": "assets/robot-view"
 							}
 						],
 						"styles": [
@@ -118,6 +123,11 @@
 								"glob": "**/*",
 								"input": "node_modules/blockly/media",
 								"output": "assets/blockly/media"
+							},
+							{
+								"glob": "**/*",
+								"input": "node_modules/@pib/robot-view/assets",
+								"output": "assets/robot-view"
 							}
 						],
 						"styles": [

@@ -35,8 +35,10 @@ function walk(dir, out = []) {
  * stored that way and prefixed with "../../../assets" in the template, which is exactly how the
  * stale /joint-control path slipped through.
  */
+const ROBOT_VIEW_ASSETS = join(ROOT, "node_modules", "@pib", "robot-view", "assets");
+
 const REFERENCE =
-    /["'`]((?:\.\.\/)*\/?assets\/[A-Za-z0-9_\-./]+\.(?:png|svg|jpg|jpeg|gif|webp))["'`]|["'`](\/[A-Za-z0-9_\-./]+\.(?:png|svg|jpg|jpeg|gif|webp))["'`]/g;
+    /["'`]((?:\.\.\/)*\/?assets\/[A-Za-z0-9_\-./]+\.(?:png|svg|jpg|jpeg|gif|webp|glb))["'`]|["'`](\/[A-Za-z0-9_\-./]+\.(?:png|svg|jpg|jpeg|gif|webp|glb))["'`]/g;
 
 const files = walk(SRC);
 const problems = [];
@@ -48,9 +50,12 @@ for (const file of files) {
         if (SKIP.test(line)) continue;
         for (const match of line.matchAll(REFERENCE)) {
             const path = match[1] ?? match[2];
-            // "../assets/x", "assets/x" and "/movement/background/x" all land in src/assets.
+            // "../assets/x", "assets/x" and "/movement/background/x" all land in src/assets,
+            // while "assets/robot-view/x" is copied from node_modules/@pib/robot-view/assets.
             const clean = path.replace(/^(?:\.\.\/)+/, "").replace(/^\//, "");
-            const onDisk = join(ASSETS, clean.replace(/^assets\//, ""));
+            const onDisk = clean.startsWith("assets/robot-view/")
+                ? join(ROBOT_VIEW_ASSETS, clean.slice("assets/robot-view/".length))
+                : join(ASSETS, clean.replace(/^assets\//, ""));
             checked += 1;
             if (!statSync(onDisk, { throwIfNoEntry: false })) {
                 problems.push(`${relative(ROOT, file)}: ${path} -> ${relative(ROOT, onDisk)} fehlt`);
