@@ -1,7 +1,9 @@
 import {
     Component,
+    EventEmitter,
     Input,
     OnInit,
+    Output,
     ChangeDetectionStrategy,
     DestroyRef,
     inject,
@@ -17,7 +19,16 @@ import {
     identityText,
 } from "src/app/shared/types/channel-router";
 
-/** Identity editor shown in the personality header's description modal. */
+/**
+ * Identity editor shown in the personality header's description modal.
+ *
+ * The editor writes nothing on its own: typing only changes the local text.
+ * The two explicit actions are the only write path (PR-2418):
+ * - Save writes the visible text once and asks the parent to close the dialog.
+ * - Cancel discards the edit and asks the parent to close without a write.
+ * A dismissal (backdrop click, Escape) simply destroys the component, which
+ * holds no timer and therefore cannot write either.
+ */
 @Component({
     selector: "app-personality-description",
     templateUrl: "./personality-description.component.html",
@@ -30,10 +41,15 @@ export class PersonalityDescriptionComponent implements OnInit {
     /** The personality the header modal edits. */
     @Input() personalityId: string | null = null;
 
+    /** Save was clicked: the description has been written once. */
+    @Output() readonly saved = new EventEmitter<void>();
+
+    /** Cancel was clicked: the edit was discarded and nothing was written. */
+    @Output() readonly cancelled = new EventEmitter<void>();
+
     personality?: VoiceAssistant;
     textAreaContent: string = "";
     smartChatsEnabled = true;
-    timer: any;
 
     constructor(
         private voiceAssistantService: VoiceAssistantService,
@@ -87,27 +103,29 @@ export class PersonalityDescriptionComponent implements OnInit {
         return "This is the only identity for this personality. Smart loads it as SOUL.md. MEMORY.md stays on Smart.";
     }
 
+    /** Typing is local only. There is no autosave and no debounce. */
     onIdentityInput(event: Event): void {
         const target = event.target;
         if (!(target instanceof HTMLTextAreaElement)) {
             return;
         }
         this.textAreaContent = target.value;
-        this.updateDescription();
     }
 
-    updateDescription() {
-        //save description after 1s
-        clearTimeout(this.timer);
-        this.timer = setTimeout(() => {
-            if (this.personality) {
-                this.personality.description = identityText(
-                    this.textAreaContent,
-                );
-                this.voiceAssistantService.updatePersonalityById(
-                    this.personality,
-                );
-            }
-        }, 1000);
+    /** Writes the visible text exactly once, then asks the modal to close. */
+    saveDescription(): void {
+        const personality = this.personality;
+        if (!personality) {
+            return;
+        }
+        personality.description = identityText(this.textAreaContent);
+        this.voiceAssistantService.updatePersonalityById(personality);
+        this.saved.emit();
+    }
+
+    /** Discards the edit, restores the loaded text and asks the modal to close. */
+    cancelDescription(): void {
+        this.textAreaContent = this.personality?.description ?? "";
+        this.cancelled.emit();
     }
 }
