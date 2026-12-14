@@ -5,11 +5,14 @@ import {
     tick,
 } from "@angular/core/testing";
 import {ReactiveFormsModule} from "@angular/forms";
-import {VisionComponent} from "./vision.component";
+import {CAMERA_STATUS_POLL_MS, VisionComponent} from "./vision.component";
 import {RosService} from "../shared/services/ros-service/ros.service";
 import {By} from "@angular/platform-browser";
 import {NgbPopover} from "@ng-bootstrap/ng-bootstrap";
-import {CameraService} from "../shared/services/camera.service";
+import {
+    CameraService,
+    CameraStatusResponse,
+} from "../shared/services/camera.service";
 import {MotorService} from "../shared/services/motor.service";
 import {ApiService} from "../shared/services/api.service";
 import {of} from "rxjs";
@@ -1407,4 +1410,89 @@ describe("VisionComponent", () => {
         expect(component.cameraErrorDetail).toBeNull();
         expect(component.imageSrc).toContain("/api/camera/stream?t=");
     });
+
+    const cameraStatus = (
+        sequence: number,
+        available = true,
+    ): CameraStatusResponse => ({
+        available,
+        sequence,
+        frameBytes: sequence * 10,
+    });
+
+    it("should count camera frames from the status sequence while the stream is live", fakeAsync(() => {
+        const statuses = [
+            cameraStatus(100),
+            cameraStatus(115),
+            cameraStatus(130),
+            cameraStatus(145),
+            cameraStatus(160),
+        ];
+        (cameraService.getCameraStatus as jasmine.Spy).and.callFake(() =>
+            of(statuses.length > 0 ? statuses.shift()! : null),
+        );
+        // The first poll only anchors the counter on the sequence it sees.
+        component.startCamera();
+        expect(component["lastStatusSequence"]).toBe(100);
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        // Each later poll adds the 15 frames its sequence advanced by.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(115);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(130);
+        expect(component.cameraFramesLastWindow).toBe(30);
+
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(145);
+        expect(component.cameraFramesLastWindow).toBe(45);
+
+        // Four seconds of a live stream: still polling, still counting.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(160);
+        expect(component.cameraFramesLastWindow).toBe(60);
+        expect(component["cameraFrameTimes"].length).toBe(
+            component.cameraFramesLastWindow,
+        );
+
+        component.stopCamera();
+    }));
+
+    it("should reset the status sequence and drop the frame count when the camera stops or reports unavailable", fakeAsync(() => {
+        const statuses = [
+            cameraStatus(100),
+            cameraStatus(115),
+            cameraStatus(200),
+            cameraStatus(215),
+            cameraStatus(215, false),
+        ];
+        (cameraService.getCameraStatus as jasmine.Spy).and.callFake(() =>
+            of(statuses.length > 0 ? statuses.shift()! : null),
+        );
+
+        component.startCamera();
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        // Stopping the camera forgets the sequence and clears the counts.
+        component.stopCamera();
+        expect(component["lastStatusSequence"]).toBeUndefined();
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        // A live stream again anchors on the new sequence, then counts its delta.
+        component.startCamera();
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(215);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        // A camera that reports itself unavailable cannot have produced those frames.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBeUndefined();
+        expect(component["lastStatusSampleAt"]).toBeUndefined();
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        component.stopCamera();
+    }));
 });
