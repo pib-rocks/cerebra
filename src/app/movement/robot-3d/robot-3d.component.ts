@@ -24,7 +24,7 @@ import {
     JointTelemetryByMotor,
     MotorService,
 } from "src/app/shared/services/motor.service";
-import {RobotLimitsService, RobotMotorLimitsMap} from "./robot-limits.service";
+import {RobotJointLimits, RobotLimitsService} from "./robot-limits.service";
 
 export function jointTelemetryHasValues(
     byMotor: JointTelemetryByMotor,
@@ -61,6 +61,23 @@ export function jointTrajectoryFromCommandMotors(
     return message;
 }
 
+export function jointTrajectoryFromCommandValues(
+    values: Record<string, number>,
+): JointTrajectoryMessage {
+    const joint_names = Object.keys(values);
+    const message = createEmptyJointTrajectoryMessage();
+    message.joint_names = joint_names;
+    message.points = [
+        {
+            positions: joint_names.map((name) => values[name]),
+            time_from_start: {sec: 0, nanosec: 0},
+        },
+    ];
+    return message;
+}
+
+type NativeCommandRequestDetail = CommandRequestDetail & {native?: boolean};
+
 export function trajectoryPointPositionsRad(
     motors: Record<string, number>,
 ): number[] {
@@ -82,7 +99,7 @@ export function trajectoryPointPositionsRad(
             class="robot-3d-view"
             mode="command"
             model-url="/api/robot-model/model.json"
-            mapping-url="/api/robot-model/mapping.json"
+            catalogue-url="/api/robot-model/catalogue.json"
             ik-url="/api/kinematics/inverse"
             poses-url="/api/pose"
             [class.d-none]="loadError"></pib-robot-view>
@@ -133,7 +150,7 @@ export class Robot3DComponent implements AfterViewInit, OnDestroy {
     private readyListener?: (event: Event) => void;
     private commandListener?: (event: Event) => void;
     private modelReady = false;
-    private limitsMap: RobotMotorLimitsMap | null = null;
+    private limitsMap: RobotJointLimits | null = null;
     private latestJointState: JointStateMessage | null = null;
     private latestJointTelemetry: JointTelemetryByMotor | null = null;
 
@@ -225,32 +242,36 @@ export class Robot3DComponent implements AfterViewInit, OnDestroy {
         if (!element || !this.modelReady || this.limitsMap === null) {
             return;
         }
-        element.limits = this.limitsMap;
-        // The panel names each row after the same motor names the joint tabs use.
+        element.jointLimits = this.limitsMap.byUrdf;
+        // The panel names each row after the same motor names the joint tabs use; the catalogue
+        // keys are those motor names.
         element.labels = motorLabels;
-        // The same list the limits come from: if the model's mapping names a motor this robot
-        // does not have (or misses one), the viewer goes read-only instead of posing a robot
-        // that does not exist.
-        element.setExpectedMotors(Object.keys(this.limitsMap));
+        // No setExpectedMotors: the catalogue is the driven authority on a native model. A legacy
+        // mapping, if the backend still serves one, keeps its own consistency check.
     }
 
-    private handleCommandRequest(detail: CommandRequestDetail): void {
+    private handleCommandRequest(detail: NativeCommandRequestDetail): void {
         const viewer = this.robotViewRef?.nativeElement;
         if (!viewer) {
             return;
         }
-        const trajectory = jointTrajectoryFromCommandMotors(detail.motors);
+        const native =
+            detail.native === true || Object.keys(detail.motors).length === 0;
+        const trajectory = native
+            ? jointTrajectoryFromCommandValues(detail.values)
+            : jointTrajectoryFromCommandMotors(detail.motors);
         // apply_joint_trajectory only answers once the motion is done - seconds for a big move. The
         // dispatch itself is the acknowledgement: waiting for the service made the viewer report
         // "no acknowledgement" for every slow joint. A real failure still arrives below.
         viewer.confirmCommand(detail.commandId);
-        this.rosService.applyJointTrajectory(trajectory).subscribe({
+        this.rosService.applyJointTrajectory(trajectory, native).subscribe({
             next: () => {
                 this.commandError = null;
                 console.info("command", {
                     commandId: detail.commandId,
                     joints: detail.values,
                     source: detail.source,
+                    units: native ? "rad" : "centideg",
                     ok: true,
                 });
             },
@@ -260,8 +281,10 @@ export class Robot3DComponent implements AfterViewInit, OnDestroy {
                         ? err.message
                         : "failed to apply joint-trajectory.";
                 viewer.reportCommandFailure(detail.commandId, message);
-                this.commandError = Object.keys(detail.motors)
-                    .map((motor) => `${motor}: ${message}`)
+                this.commandError = Object.keys(
+                    native ? detail.values : detail.motors,
+                )
+                    .map((joint) => `${joint}: ${message}`)
                     .join("; ");
             },
         });
