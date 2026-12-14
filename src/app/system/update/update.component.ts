@@ -818,6 +818,22 @@ export class UpdateComponent implements OnInit, OnDestroy {
         return revision ? revision.slice(0, 12) : "unknown";
     }
 
+    /**
+     * The value to hand to Angular's DatePipe, or null so the template can print
+     * its "not reported" fallback. The backend reports "unknown" for a missing
+     * build time, and DatePipe throws NG02100 for anything it cannot parse.
+     */
+    validDate(value: string | null | undefined): string | null {
+        if (typeof value !== "string") {
+            return null;
+        }
+        const trimmed = value.trim();
+        if (trimmed === "" || trimmed === "unknown") {
+            return null;
+        }
+        return Number.isNaN(Date.parse(trimmed)) ? null : value;
+    }
+
     installedVersionLabel(rev: SystemRevisionResponse | null): string {
         if (rev === null) {
             return "unknown";

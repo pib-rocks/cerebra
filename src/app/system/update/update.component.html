@@ -186,8 +186,8 @@
             } @else if (availability) {
             <p class="text-muted mb-0">
                 No installable published release pair was reported. Checked: {{
-                availability.checkedAt ? (availability.checkedAt | date:
-                "medium") : "time not reported" }}
+                (validDate(availability.checkedAt) | date: "medium") || "time
+                not reported" }}
             </p>
             }
         </div>
@@ -379,14 +379,14 @@
             <dd
                 class="col-sm-9"
                 data-test="TXT_Update_Started_At">
-                {{ status.startedAt ? (status.startedAt | date: "medium") : "not
+                {{ (validDate(status.startedAt) | date: "medium") || "not
                 reported" }}
             </dd>
             <dt class="col-sm-3">Last update</dt>
             <dd
                 class="col-sm-9"
                 data-test="TXT_Update_Updated_At">
-                {{ status.updatedAt ? (status.updatedAt | date: "medium") : "not
+                {{ (validDate(status.updatedAt) | date: "medium") || "not
                 reported" }}
             </dd>
             @if (status.completedAt) {
@@ -394,14 +394,16 @@
             <dd
                 class="col-sm-9"
                 data-test="TXT_Update_Completed_At">
-                {{ status.completedAt | date: "medium" }}
+                {{ (validDate(status.completedAt) | date: "medium") || "not
+                reported" }}
             </dd>
             } @if (status.finishedAt) {
             <dt class="col-sm-3">Finished</dt>
             <dd
                 class="col-sm-9"
                 data-test="TXT_Update_Finished_At">
-                {{ status.finishedAt | date: "medium" }}
+                {{ (validDate(status.finishedAt) | date: "medium") || "not
+                reported" }}
             </dd>
             }
         </dl>
@@ -646,8 +648,8 @@
                             </td>
                             <td>{{ repository.channel || "not reported" }}</td>
                             <td>
-                                {{ repository.buildTime ? (repository.buildTime
-                                | date: "medium") : "not reported" }}
+                                {{ (validDate(repository.buildTime) | date:
+                                "medium") || "not reported" }}
                             </td>
                         </tr>
                         } @empty {
@@ -665,8 +667,8 @@
 
             <h6 class="text-light">Availability details</h6>
             <p class="text-muted small mb-2">
-                Checked: {{ availability?.checkedAt ? (availability?.checkedAt |
-                date: "medium") : "time not reported" }}
+                Checked: {{ (validDate(availability?.checkedAt) | date:
+                "medium") || "time not reported" }}
             </p>
             <div class="table-responsive mb-0">
                 <table
