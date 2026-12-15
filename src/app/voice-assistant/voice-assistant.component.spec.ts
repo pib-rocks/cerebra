@@ -1848,6 +1848,80 @@ describe("VoiceAssistantComponent", () => {
         component.ngbModalRef?.close();
     });
 
+    it("keeps stored cloud_whisper and cloud_tts on pib.Cloud when a live model precedes pib-cloud (PR-2436)", () => {
+        const live = new AssistantModel(
+            3,
+            "gemini-3.8-live",
+            "Gemini 3.8 Live",
+            false,
+            null,
+            {
+                live: true,
+                stt: false,
+                tts: false,
+                tools: true,
+                images: false,
+                reasoning: false,
+            },
+            null,
+            false,
+        );
+        const cloud = new AssistantModel(
+            6,
+            CLOUD_TOKEN_API_NAME,
+            "pib.Cloud",
+            true,
+            null,
+            {
+                stt: true,
+                tts: true,
+                tools: true,
+                images: true,
+                live: false,
+                reasoning: false,
+            },
+            "provider-4",
+            true,
+        );
+        const stored = new VoiceAssistant(
+            "persona-cloud",
+            "jb3",
+            "Female",
+            0.8,
+            "",
+            null,
+            10,
+            DEFAULT_PROVIDER_REF,
+            SMART_CHANNEL,
+            {voiceInput: "cloud_whisper", voiceOutput: "cloud_tts"},
+        );
+        voiceAssistantService.personalities.push(stored);
+        voiceAssistantService.getPersonality.and.returnValue(stored);
+
+        // Even if the modal opens before models load, the stored cloud values
+        // are not overwritten and resolve to pib.Cloud once the catalogue arrives.
+        voiceAssistantService.assistantModelsSubject.next([]);
+        fixture.detectChanges();
+        component.openEditModal(stored.personalityId);
+        fixture.detectChanges();
+        voiceAssistantService.assistantModelsSubject.next([live, cloud]);
+        fixture.detectChanges();
+
+        expect(component.personalityForm.controls["voiceInput"].value).toBe(
+            "6",
+        );
+        expect(component.personalityForm.controls["voiceOutput"].value).toBe(
+            "6",
+        );
+        component.editPersonality(stored.personalityId);
+        const updated =
+            voiceAssistantService.updatePersonalityById.calls.mostRecent()
+                .args[0] as VoiceAssistant;
+        expect(updated.voiceInput).toBe("6");
+        expect(updated.voiceOutput).toBe("6");
+        component.ngbModalRef?.close();
+    });
+
     it("starts a new personality on the first external model with a stored key", () => {
         setCloudToken(false);
         const keyless = listedModel(2, "gemini", "Gemini", null, false);

@@ -426,6 +426,51 @@ describe("personality dialog rules", () => {
         ).toBe(LOCAL_VOICE_INPUT);
     });
 
+    it("resolves cloud_whisper and cloud_tts to pib-cloud even when a live row precedes it (PR-2436)", () => {
+        const live = new AssistantModel(
+            3,
+            "gemini-3.8-live",
+            "Gemini 3.8 Live",
+            false,
+            null,
+            flags({live: true, stt: false, tts: false, tools: true}),
+            null,
+            false,
+        );
+        const cloud = new AssistantModel(
+            6,
+            CLOUD_TOKEN_API_NAME,
+            "pib.Cloud",
+            true,
+            null,
+            flags({stt: true, tts: true, tools: true, images: true}),
+            "provider-4",
+            true,
+        );
+        const models = [live, cloud];
+        const inOpts = voiceInputOptions(models, true, "available");
+        const outOpts = voiceOutputOptions(models, true, "available");
+
+        expect(
+            reconcileVoiceSelection(
+                "cloud_whisper",
+                inOpts,
+                LOCAL_VOICE_INPUT,
+                "available",
+                models,
+            ),
+        ).toBe("6");
+        expect(
+            reconcileVoiceSelection(
+                "cloud_tts",
+                outOpts,
+                LOCAL_VOICE_OUTPUT,
+                "available",
+                models,
+            ),
+        ).toBe("6");
+    });
+
     it("shows one Natural Chat model option with pib.Cloud only when the cloud token is stored", () => {
         const textCloud = new AssistantModel(
             10,
