@@ -36,6 +36,9 @@ export class VoiceAssistantNavComponent implements OnInit, AfterViewChecked {
     @ViewChild("descriptionModal")
     private descriptionModal?: TemplateRef<unknown>;
 
+    /** The open identity dialog, so its own Save/Cancel can close it. */
+    private descriptionModalRef?: NgbModalRef;
+
     sidebarElements?: SidebarElement[];
     selectedPersonalityId = "";
     @Input() subject?: Observable<SidebarElement[]>;
@@ -139,10 +142,39 @@ export class VoiceAssistantNavComponent implements OnInit, AfterViewChecked {
     }
 
     openDescriptionModal(): void {
-        this.openModal(
+        // PR-2418: the identity dialog writes only through its own Save.
+        // Backdrop click and Escape close it without a write, so the default
+        // dismissal behaviour stays as it is. A second click while it is open
+        // must not stack a second dialog that no ref could close.
+        if (this.descriptionModalRef) {
+            return;
+        }
+        const modal = this.openModal(
             this.descriptionModal,
             "personality-description-modal-title",
         );
+        this.descriptionModalRef = modal;
+        modal?.hidden.subscribe(() => {
+            if (this.descriptionModalRef === modal) {
+                this.descriptionModalRef = undefined;
+            }
+        });
+    }
+
+    /** Save already wrote the description once; close the dialog. */
+    onDescriptionSaved(): void {
+        this.closeDescriptionModal();
+    }
+
+    /** Cancel discarded the edit; close the dialog without touching the API. */
+    onDescriptionCancelled(): void {
+        this.closeDescriptionModal();
+    }
+
+    private closeDescriptionModal(): void {
+        const modal = this.descriptionModalRef;
+        this.descriptionModalRef = undefined;
+        modal?.close();
     }
 
     /**

@@ -107,15 +107,17 @@ export class PoseComponent implements OnInit {
         this.selectPose(pose);
     }
 
-    confirmUpdatePoseMotorPositions() {
+    confirmUpdatePoseFromCurrentJoints() {
         const pose = this.pendingUpdatePose;
         if (!pose) {
             return;
         }
-        this.poseService.updatePoseMotorPositions(pose.poseId).subscribe(() => {
-            this.pendingUpdatePose = undefined;
-            this.showToast("Pose updated successfully");
-        });
+        this.poseService
+            .updatePoseFromCurrentJoints(pose.poseId)
+            .subscribe(() => {
+                this.pendingUpdatePose = undefined;
+                this.showToast("Pose updated successfully");
+            });
     }
 
     cancelUpdatePoseMotorPositions() {

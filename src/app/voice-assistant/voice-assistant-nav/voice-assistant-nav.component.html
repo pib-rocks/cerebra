@@ -66,40 +66,20 @@
         surface="assistant"></app-conversation-status>
 </header>
 
-<ng-template
-    #descriptionModal
-    let-modal>
+<ng-template #descriptionModal>
+    <!-- PR-2418: no header X. The only ways out are the editor's own Save
+         and Cancel actions below, or a dismissal that writes nothing. -->
     <div
         class="row display-flex modal-header"
         id="personality-description-modal-header">
         <div
-            class="col-10"
+            class="col-12"
             id="personality-description-modal-title">
             <span>Personality description</span>
         </div>
-        <div class="col-2 text-end">
-            <button
-                id="personality-description-modal-close"
-                type="button"
-                class="btn"
-                aria-label="Close"
-                (click)="modal.dismiss('Cross click')">
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="10"
-                    height="16">
-                    <text
-                        font-family="Titillium"
-                        fill="#FFF"
-                        font-weight="bold"
-                        font-size="16"
-                        y="12">
-                        X
-                    </text>
-                </svg>
-            </button>
-        </div>
     </div>
-    <app-personality-description [personalityId]="selectedPersonalityId">
-    </app-personality-description>
+    <app-personality-description
+        [personalityId]="activePersonalityId()"
+        (saved)="onDescriptionSaved()"
+        (cancelled)="onDescriptionCancelled()"></app-personality-description>
 </ng-template>

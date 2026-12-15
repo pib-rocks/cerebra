@@ -237,7 +237,7 @@ describe("ModelListComponent", () => {
         expect(component.statuses.size).toBe(0);
     }));
 
-    it("lists the six readable names in order and keeps an unknown model after them", () => {
+    it("lists the seven readable names in order and keeps an unknown model after them", () => {
         const unknown = named("custom_classifier", 5, "custom task");
         // Manifest order, deliberately not the display order. The unknown model
         // is first so a missing sort would leave it there.
@@ -248,10 +248,11 @@ describe("ModelListComponent", () => {
                 named("face_detection_yunet_160x120", 4, "detect faces"),
                 named("emotion_recognition_crop", 2, "emotion"),
                 named("head_pose_estimation_crop", 2, "pose"),
+                named("face_recognition_crop", 8, "face_recognition"),
                 named("yolov6n_coco_640x640", 6, "coco"),
                 named("qr_code_detection_384x384", 1, "qr"),
             ],
-            16,
+            32,
         );
 
         expect(labels()).toEqual([
@@ -260,6 +261,7 @@ describe("ModelListComponent", () => {
             "Hand tracking",
             "Emotion recognition",
             "Head pose estimation",
+            "Face recognition",
             "QR-Code detection",
             "custom task",
         ]);
@@ -270,9 +272,30 @@ describe("ModelListComponent", () => {
             "hand_tracking_fast (3 Slots)",
             "emotion_recognition_crop (2 Slots)",
             "head_pose_estimation_crop (2 Slots)",
+            "face_recognition_crop (8 Slots)",
             "qr_code_detection_384x384 (1 Slots)",
             "custom_classifier (5 Slots)",
         ]);
+    });
+
+    it("refuses face_recognition_crop when the eight slots it needs are not free", () => {
+        const running = named("yolov6n_coco_640x640", 9);
+        running.active = true;
+        const faceRecognition = named("face_recognition_crop", 8);
+        showModels([running, faceRecognition], 16);
+        status$.next({
+            models: [modelStatus(running.model_id, "running", true, 9)],
+        });
+        fixture.detectChanges();
+
+        expect(freeSlotsLabel()).toBe("Free slots: 7");
+        expect(toggle(faceRecognition.model_id).disabled).toBeTrue();
+        expect(toggle(faceRecognition.model_id).title).toBe(
+            "Not enough free slots (needs 8, 7 free)",
+        );
+        expect(
+            toggle(faceRecognition.model_id).getAttribute("aria-label"),
+        ).toBe("Not enough free slots (needs 8, 7 free)");
     });
 
     it("shows free slots for zero, one and two running models", () => {

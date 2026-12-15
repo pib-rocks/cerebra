@@ -399,8 +399,13 @@ export class RosService implements IRosService {
 
     applyJointTrajectory(
         jointTrajectory: JointTrajectoryMessage,
+        positionsAreRad = false,
     ): Observable<void> {
-        return applyJointTrajectoryOnHost(this.host, jointTrajectory);
+        return applyJointTrajectoryOnHost(
+            this.host,
+            jointTrajectory,
+            positionsAreRad,
+        );
     }
 
     sendChatMessage(chatId: string, content: string): Observable<void> {

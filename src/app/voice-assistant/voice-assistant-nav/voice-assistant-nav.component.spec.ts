@@ -25,6 +25,7 @@ describe("VoiceAssistantNavComponent", () => {
     let subject: BehaviorSubject<SidebarElement[]>;
     let spyOnRouterUrl: jasmine.Spy;
     let navigate: jasmine.Spy;
+    let _voiceAssistantService: jasmine.SpyObj<VoiceAssistantService>;
 
     beforeEach(async () => {
         personalities = [];
@@ -48,6 +49,9 @@ describe("VoiceAssistantNavComponent", () => {
             "/voice-assistant/01234567-0123-0123-0123-0123456789ab",
         );
         navigate = spyOn(router, "navigate").and.resolveTo(true);
+        _voiceAssistantService = TestBed.inject(
+            VoiceAssistantService,
+        ) as jasmine.SpyObj<VoiceAssistantService>;
 
         fixture.detectChanges();
     });
@@ -171,15 +175,9 @@ describe("VoiceAssistantNavComponent", () => {
     });
 
     it("opens the personality description for editing from the person button", () => {
-        const person = fixture.nativeElement.querySelector(
-            "#personality-description-button",
-        ) as HTMLButtonElement;
-        person.click();
-        fixture.detectChanges();
+        openDescriptionEditor(fixture);
 
-        const modal = document.body.querySelector(
-            ".modal.cerebra-modal",
-        ) as HTMLElement | null;
+        const modal = descriptionModal();
         expect(modal).not.toBeNull();
         expect(
             modal
@@ -194,6 +192,143 @@ describe("VoiceAssistantNavComponent", () => {
         expect(
             modal?.querySelector("#voice-assistant-model-select-right-sidebar"),
         ).toBeNull();
+    });
+
+    it("shows no close X in the identity dialog header", () => {
+        openDescriptionEditor(fixture);
+
+        const modal = descriptionModal();
+        expect(modal).not.toBeNull();
+        expect(
+            modal?.querySelector("#personality-description-modal-header"),
+        ).not.toBeNull();
+        // PR-2418: the X is gone; only the explicit Save/Cancel actions close it.
+        expect(
+            modal?.querySelector("#personality-description-modal-close"),
+        ).toBeNull();
+        expect(
+            modal?.querySelectorAll(
+                "#personality-description-modal-header button",
+            ).length,
+        ).toBe(0);
+        expect(
+            modal?.querySelector("#personality-description-modal-title")
+                ?.textContent,
+        ).toContain("Personality description");
+        expect(
+            modal?.querySelectorAll("#personality-description-actions button")
+                .length,
+        ).toBe(2);
+    });
+
+    it("saves the typed identity once and closes the dialog from its Save action", async () => {
+        openDescriptionEditor(fixture);
+        typeInto(fixture, "Edited identity");
+        _voiceAssistantService.updatePersonalityById.calls.reset();
+
+        (
+            descriptionModal()?.querySelector(
+                "#personality-description-save",
+            ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).toHaveBeenCalledTimes(1);
+        const written =
+            _voiceAssistantService.updatePersonalityById.calls.argsFor(0)[0];
+        expect(written.getUUID()).toBe("01234567-0123-0123-0123-0123456789ab");
+        expect(written.description).toBe("Edited identity");
+
+        await settle(fixture);
+        expect(descriptionModal()).toBeNull();
+    });
+
+    it("cancels without a write and reopens the previous description", async () => {
+        openDescriptionEditor(fixture);
+        typeInto(fixture, "Discarded identity");
+
+        (
+            descriptionModal()?.querySelector(
+                "#personality-description-cancel",
+            ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+
+        await settle(fixture);
+        expect(descriptionModal()).toBeNull();
+
+        openDescriptionEditor(fixture);
+        const reopened = descriptionModal()?.querySelector(
+            "#textarea-personality",
+        ) as HTMLTextAreaElement | null;
+        expect(reopened?.value).toBe("A written personality");
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing while the user types in the identity dialog", async () => {
+        openDescriptionEditor(fixture);
+        typeInto(fixture, "Typed but not saved");
+
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+        expect(descriptionModal()).not.toBeNull();
+    });
+
+    it("closes on a backdrop click without writing and keeps the old text", async () => {
+        openDescriptionEditor(fixture);
+        typeInto(fixture, "Backdrop loses this");
+
+        descriptionModal()?.click();
+        await settle();
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+        expect(descriptionModal()).toBeNull();
+
+        openDescriptionEditor(fixture);
+        expect(
+            (
+                descriptionModal()?.querySelector(
+                    "#textarea-personality",
+                ) as HTMLTextAreaElement | null
+            )?.value,
+        ).toBe("A written personality");
+    });
+
+    it("closes on Escape without writing and keeps the old text", async () => {
+        openDescriptionEditor(fixture);
+        typeInto(fixture, "Escape loses this");
+
+        descriptionModal()?.dispatchEvent(
+            new KeyboardEvent("keydown", {key: "Escape"}),
+        );
+        await settle();
+
+        expect(
+            _voiceAssistantService.updatePersonalityById,
+        ).not.toHaveBeenCalled();
+        expect(descriptionModal()).toBeNull();
+
+        openDescriptionEditor(fixture);
+        expect(
+            (
+                descriptionModal()?.querySelector(
+                    "#textarea-personality",
+                ) as HTMLTextAreaElement | null
+            )?.value,
+        ).toBe("A written personality");
     });
 
     it("opens the shared add/edit dialog for the active personality from the settings button", () => {
@@ -399,6 +534,64 @@ describe("VoiceAssistantNavComponent (zoneless)", () => {
         ).toBeNull();
         TestBed.inject(NgbModal).dismissAll();
     });
+
+    it("edits the personality the deep link points at before the list arrives", async () => {
+        // A reload on /voice-assistant/<uuid>/chat/<id> fetches only that one
+        // personality, so the sidebar list has not emitted yet and
+        // selectedPersonalityId is still empty when the dialog opens.
+        const personalities: VoiceAssistant[] = [];
+        await TestBed.configureTestingModule({
+            imports: [RouterTestingModule, VoiceAssistantNavComponent],
+            providers: [
+                provideZonelessChangeDetection(),
+                ...navProviders(personalities),
+            ],
+        }).compileComponents();
+        const deepLinked = new VoiceAssistant(
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "Deep Link",
+            "Female",
+            0.8,
+            "Identity from the deep link",
+        );
+        personalities.push(deepLinked);
+        const router = TestBed.inject(Router);
+        spyOnProperty(router, "url").and.returnValue(
+            `/voice-assistant/${deepLinked.getUUID()}/chat/1`,
+        );
+        const navigate = spyOn(router, "navigate").and.resolveTo(true);
+        const fixture = TestBed.createComponent(VoiceAssistantNavComponent);
+
+        await fixture.whenStable();
+
+        expect(fixture.componentInstance.selectedPersonalityId).toBe("");
+        expect(navigate).not.toHaveBeenCalled();
+
+        openDescriptionEditor(fixture);
+        await fixture.whenStable();
+
+        const editor = descriptionModal()?.querySelector(
+            "#textarea-personality",
+        ) as HTMLTextAreaElement | null;
+        expect(editor).not.toBeNull();
+        expect(editor?.value).toBe("Identity from the deep link");
+        const service = TestBed.inject(
+            VoiceAssistantService,
+        ) as jasmine.SpyObj<VoiceAssistantService>;
+        expect(service.getPersonality).toHaveBeenCalledWith(
+            deepLinked.getUUID(),
+        );
+
+        // Close through the editor's own Cancel and let ng-bootstrap finish
+        // its hide transition, so no modal outlives this spec.
+        (
+            descriptionModal()?.querySelector(
+                "#personality-description-cancel",
+            ) as HTMLButtonElement
+        ).click();
+        await settle(fixture);
+        expect(descriptionModal()).toBeNull();
+    });
 });
 
 function navElements(): SidebarElement[] {
@@ -476,4 +669,44 @@ function optionLabels(select: HTMLSelectElement): string[] {
     return Array.from(select.options).map((option) =>
         (option.textContent ?? "").trim(),
     );
+}
+
+/** The open identity dialog in the document body, or null when it is closed. */
+function descriptionModal(): HTMLElement | null {
+    return document.body.querySelector(
+        ".modal.cerebra-modal",
+    ) as HTMLElement | null;
+}
+
+function openDescriptionEditor(
+    fixture: ComponentFixture<VoiceAssistantNavComponent>,
+): void {
+    const person = fixture.nativeElement.querySelector(
+        "#personality-description-button",
+    ) as HTMLButtonElement;
+    person.click();
+    fixture.detectChanges();
+}
+
+function typeInto(
+    fixture: ComponentFixture<VoiceAssistantNavComponent>,
+    value: string,
+): void {
+    const field = descriptionModal()?.querySelector(
+        "#textarea-personality",
+    ) as HTMLTextAreaElement | null;
+    expect(field).not.toBeNull();
+    (field as HTMLTextAreaElement).value = value;
+    (field as HTMLTextAreaElement).dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+}
+
+/** Lets ng-bootstrap finish its hide transition before asserting. */
+async function settle(
+    fixture?: ComponentFixture<VoiceAssistantNavComponent>,
+): Promise<void> {
+    for (let i = 0; i < 10; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        fixture?.detectChanges();
+    }
 }

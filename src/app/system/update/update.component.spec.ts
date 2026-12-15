@@ -311,6 +311,84 @@ describe("UpdateComponent", () => {
         );
     }));
 
+    it("treats unknown, blank, and unparseable timestamps as missing dates", () => {
+        expect(component.validDate("unknown")).toBeNull();
+        expect(component.validDate(" unknown ")).toBeNull();
+        expect(component.validDate("")).toBeNull();
+        expect(component.validDate("   ")).toBeNull();
+        expect(component.validDate(null)).toBeNull();
+        expect(component.validDate(undefined)).toBeNull();
+        expect(component.validDate("not-a-date")).toBeNull();
+
+        expect(component.validDate(startedAt)).toBe(startedAt);
+        expect(component.validDate(updatedAt)).toBe(updatedAt);
+    });
+
+    it("renders 'not reported' instead of passing unknown timestamps to DatePipe", () => {
+        const errorSpy = spyOn(console, "error");
+        component.installed = {
+            imageVersion: "v0.6.2",
+            isReleaseTag: true,
+            channel: "release",
+            repositories: {
+                cerebra: {
+                    buildTime: "unknown",
+                    channel: "release",
+                    gitSha: cerebraSha,
+                },
+                "pib-backend": {
+                    buildTime: "unknown",
+                    channel: "release",
+                    gitSha: backendSha,
+                },
+            },
+        };
+        component.availability = {
+            ...availability,
+            checkedAt: "unknown",
+            state: "completed",
+        };
+        component.status = {
+            state: "done",
+            classification: "succeeded",
+            startedAt: "unknown",
+            updatedAt: "unknown",
+            completedAt: "unknown",
+        };
+        expect(() => fixture.detectChanges()).not.toThrow();
+
+        const el = fixture.nativeElement as HTMLElement;
+        const buildTimeCells = Array.from(
+            el.querySelectorAll<HTMLElement>(
+                "#table-installed-revisions tbody tr td:last-child",
+            ),
+        );
+        expect(buildTimeCells.length).toBe(2);
+        buildTimeCells.forEach((cell) => {
+            expect(cell.textContent?.trim()).toBe("not reported");
+        });
+
+        const timestampText = (test: string): string =>
+            el.querySelector(`[data-test='${test}']`)?.textContent?.trim() ??
+            "";
+        expect(timestampText("TXT_Update_Started_At")).toBe("not reported");
+        expect(timestampText("TXT_Update_Updated_At")).toBe("not reported");
+        expect(el.textContent).toContain("time not reported");
+        expect(el.textContent).not.toContain("Unable to convert");
+
+        const datePipeErrors = errorSpy.calls
+            .allArgs()
+            .filter((args) =>
+                args.some(
+                    (arg) =>
+                        typeof arg === "string" &&
+                        (arg.includes("NG02100") ||
+                            arg.includes("Unable to convert")),
+                ),
+            );
+        expect(datePipeErrors).toEqual([]);
+    });
+
     it("omits the confirmation-type install blocker from the DOM while other blockers render", () => {
         component.status = {
             state: "idle",

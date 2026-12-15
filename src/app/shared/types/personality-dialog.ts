@@ -383,7 +383,9 @@ export function normalizeStoredVoiceSelection(
         trimmed === CLOUD_VOICE_INPUT_STORED ||
         trimmed === CLOUD_VOICE_OUTPUT_STORED
     ) {
-        const cloud = models.find((row) => usesCloudToken(row, models));
+        const cloud = models.find(
+            (row) => row.apiName === CLOUD_TOKEN_API_NAME,
+        );
         if (cloud != null) {
             return String(cloud.id);
         }

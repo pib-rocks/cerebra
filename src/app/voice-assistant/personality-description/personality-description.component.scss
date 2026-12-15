@@ -17,6 +17,22 @@
     margin-bottom: 0.75rem;
 }
 
+.identity-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(0, 148, 223, 0.35);
+
+    .btn-regular {
+        min-width: 5.5rem;
+        padding: 0.4rem 1rem;
+        border-radius: 6px;
+        font-weight: 600;
+    }
+}
+
 textarea {
     height: 72vh;
     min-height: 420px;

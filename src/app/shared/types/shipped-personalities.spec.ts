@@ -2,6 +2,13 @@ import mockData from "../../../../server/json-server-database.json";
 import {AssistantModel} from "./assistantModel";
 import {VoiceAssistant} from "./voice-assistant";
 import {
+    LOCAL_VOICE_INPUT,
+    LOCAL_VOICE_OUTPUT,
+    reconcileVoiceSelection,
+    voiceInputOptions,
+    voiceOutputOptions,
+} from "./personality-dialog";
+import {
     CLOUD_TOKEN_API_NAME,
     DEFAULT_PROVIDER_REF,
     attachProvider,
@@ -209,5 +216,33 @@ describe("shipped personalities", () => {
         const resolved = resolveProvider(DEFAULT_PROVIDER_REF, models);
         expect(resolved?.id).toBe(cloud!.id);
         expect(providerIdOf(resolved!)).toBe(account!.id);
+    });
+
+    it("maps stored cloud_whisper and cloud_tts to pib.Cloud against the full shipped catalogue (PR-2437)", () => {
+        const cloud = models.find(
+            (model) => model.apiName === CLOUD_TOKEN_API_NAME,
+        );
+        expect(cloud).toBeDefined();
+        const inOpts = voiceInputOptions(models, true, "available");
+        const outOpts = voiceOutputOptions(models, true, "available");
+
+        expect(
+            reconcileVoiceSelection(
+                "cloud_whisper",
+                inOpts,
+                LOCAL_VOICE_INPUT,
+                "available",
+                models,
+            ),
+        ).toBe(String(cloud!.id));
+        expect(
+            reconcileVoiceSelection(
+                "cloud_tts",
+                outOpts,
+                LOCAL_VOICE_OUTPUT,
+                "available",
+                models,
+            ),
+        ).toBe(String(cloud!.id));
     });
 });

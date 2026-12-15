@@ -5,11 +5,14 @@ import {
     tick,
 } from "@angular/core/testing";
 import {ReactiveFormsModule} from "@angular/forms";
-import {VisionComponent} from "./vision.component";
+import {CAMERA_STATUS_POLL_MS, VisionComponent} from "./vision.component";
 import {RosService} from "../shared/services/ros-service/ros.service";
 import {By} from "@angular/platform-browser";
 import {NgbPopover} from "@ng-bootstrap/ng-bootstrap";
-import {CameraService} from "../shared/services/camera.service";
+import {
+    CameraService,
+    CameraStatusResponse,
+} from "../shared/services/camera.service";
 import {MotorService} from "../shared/services/motor.service";
 import {ApiService} from "../shared/services/api.service";
 import {of} from "rxjs";
@@ -861,6 +864,39 @@ describe("VisionComponent", () => {
         expect(label.attributes["y"]).toBe("66");
     }));
 
+    it("should render a recognized face as a named box without a skeleton", fakeAsync(() => {
+        const message = detectionMessage("face_recognition_crop");
+        message.detections[0].label = "Alice";
+        message.detections[0].score = 0.87;
+        message.detections[0].keypoint_names = [];
+        message.detections[0].keypoint_x = [];
+        message.detections[0].keypoint_y = [];
+        message.detections[0].keypoint_z = [];
+
+        rosService.cameraReceiver$.next("camera-image");
+        rosService.detectionModelsReceiver$.next(["face_recognition_crop"]);
+        rosService.detectionReceiver$.next(message);
+        tick(100);
+        fixture.detectChanges();
+
+        const box = fixture.debugElement.query(By.css(".detection-box"));
+        const label = fixture.debugElement.query(By.css(".detection-label"));
+
+        expect(box.attributes["x"]).toBe("64");
+        expect(box.attributes["y"]).toBe("48");
+        expect(box.attributes["width"]).toBe("256");
+        expect(box.attributes["height"]).toBe("192");
+        expect(label.nativeElement.textContent).toContain("Alice");
+        expect(label.nativeElement.textContent.trim()).toBe("Alice 87%");
+        expect(
+            fixture.debugElement.queryAll(By.css(".detection-keypoint")).length,
+        ).toBe(0);
+        expect(
+            fixture.debugElement.queryAll(By.css(".detection-connection"))
+                .length,
+        ).toBe(0);
+    }));
+
     it("should render head-pose scalars and the Luxonis axis cross", fakeAsync(() => {
         const message = detectionMessage("head_pose_estimation_crop");
         message.detections[0].keypoint_names = [];
@@ -1407,4 +1443,89 @@ describe("VisionComponent", () => {
         expect(component.cameraErrorDetail).toBeNull();
         expect(component.imageSrc).toContain("/api/camera/stream?t=");
     });
+
+    const cameraStatus = (
+        sequence: number,
+        available = true,
+    ): CameraStatusResponse => ({
+        available,
+        sequence,
+        frameBytes: sequence * 10,
+    });
+
+    it("should count camera frames from the status sequence while the stream is live", fakeAsync(() => {
+        const statuses = [
+            cameraStatus(100),
+            cameraStatus(115),
+            cameraStatus(130),
+            cameraStatus(145),
+            cameraStatus(160),
+        ];
+        (cameraService.getCameraStatus as jasmine.Spy).and.callFake(() =>
+            of(statuses.length > 0 ? statuses.shift()! : null),
+        );
+        // The first poll only anchors the counter on the sequence it sees.
+        component.startCamera();
+        expect(component["lastStatusSequence"]).toBe(100);
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        // Each later poll adds the 15 frames its sequence advanced by.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(115);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(130);
+        expect(component.cameraFramesLastWindow).toBe(30);
+
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(145);
+        expect(component.cameraFramesLastWindow).toBe(45);
+
+        // Four seconds of a live stream: still polling, still counting.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(160);
+        expect(component.cameraFramesLastWindow).toBe(60);
+        expect(component["cameraFrameTimes"].length).toBe(
+            component.cameraFramesLastWindow,
+        );
+
+        component.stopCamera();
+    }));
+
+    it("should reset the status sequence and drop the frame count when the camera stops or reports unavailable", fakeAsync(() => {
+        const statuses = [
+            cameraStatus(100),
+            cameraStatus(115),
+            cameraStatus(200),
+            cameraStatus(215),
+            cameraStatus(215, false),
+        ];
+        (cameraService.getCameraStatus as jasmine.Spy).and.callFake(() =>
+            of(statuses.length > 0 ? statuses.shift()! : null),
+        );
+
+        component.startCamera();
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        // Stopping the camera forgets the sequence and clears the counts.
+        component.stopCamera();
+        expect(component["lastStatusSequence"]).toBeUndefined();
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        // A live stream again anchors on the new sequence, then counts its delta.
+        component.startCamera();
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBe(215);
+        expect(component.cameraFramesLastWindow).toBe(15);
+
+        // A camera that reports itself unavailable cannot have produced those frames.
+        tick(CAMERA_STATUS_POLL_MS);
+        expect(component["lastStatusSequence"]).toBeUndefined();
+        expect(component["lastStatusSampleAt"]).toBeUndefined();
+        expect(component.cameraFramesLastWindow).toBe(0);
+
+        component.stopCamera();
+    }));
 });
