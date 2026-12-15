@@ -671,6 +671,9 @@ export class VoiceAssistantComponent implements OnInit {
         }
         this.setDisabled(voiceInputControl, false);
         this.setDisabled(voiceOutputControl, false);
+        if (!registryLoaded) {
+            return;
+        }
         this.keepVoiceSelection(
             "voiceInput",
             this.voiceInputs,
