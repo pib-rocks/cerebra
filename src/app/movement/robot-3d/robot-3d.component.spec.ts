@@ -346,6 +346,38 @@ describe("Robot3DComponent", () => {
         expect(trajectory.points[0].positions).toEqual([0.4, -0.2]);
     });
 
+    it("forwards native pose commands and keeps relaying joint_states after confirmation", () => {
+        const detail = {
+            commandId: "pose-1",
+            values: {dof_turn_head_motor: 0.15, dof_elbow_left: 0.45},
+            motors: {},
+            native: true,
+            source: "api",
+        } as CommandRequestDetail;
+
+        viewer.dispatchEvent(
+            new CustomEvent("commandrequest", {detail, cancelable: true}),
+        );
+
+        expect(applyJointTrajectory).toHaveBeenCalledOnceWith(
+            jointTrajectoryFromCommandValues(detail.values),
+            true,
+        );
+        expect(viewer.confirmCommand).toHaveBeenCalledWith("pose-1");
+
+        jointStates$.next({
+            header: {stamp: {sec: 1, nanosec: 0}, frame_id: ""},
+            name: ["dof_turn_head_motor", "dof_elbow_left"],
+            position: [0.1, 0.2],
+        });
+
+        expect(viewer.setJointStateSample).toHaveBeenCalledWith({
+            names: ["dof_turn_head_motor", "dof_elbow_left"],
+            positions: [0.1, 0.2],
+            stampMs: 1000,
+        });
+    });
+
     it("renders command errors as an overlay without displacing the 3D viewer", () => {
         const host = fixture.nativeElement as HTMLElement;
         const viewer = host.querySelector("pib-robot-view") as HTMLElement;
