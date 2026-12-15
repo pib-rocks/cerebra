@@ -155,6 +155,22 @@ describe("overlay box rule", () => {
     });
 });
 
+describe("face recognition crop overlay", () => {
+    it("keeps the box, draws no skeleton, and adds no connections", () => {
+        const keypoints = [
+            {name: "top_left", x: 10, y: 20},
+            {name: "top_right", x: 30, y: 20},
+        ];
+
+        expect(boxRule("face_recognition_crop")).toBe("box");
+        expect(modelDrawsSkeleton("face_recognition_crop")).toBeFalse();
+        expect(topologyConnections("face_recognition_crop", [])).toEqual([]);
+        expect(topologyConnections("face_recognition_crop", keypoints)).toEqual(
+            [],
+        );
+    });
+});
+
 describe("overlay label scalars", () => {
     it("promotes palm_score and z_source for the hand chain only", () => {
         for (const modelId of HAND_MODEL_IDS) {
