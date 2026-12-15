@@ -18,9 +18,20 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def _robot_base() -> str:
-    base = os.environ.get("ROBOT_URL", "").strip().rstrip("/")
-    assert base.startswith(("http://", "https://")), "Set explicit ROBOT_URL."
+    base = (
+        os.environ.get("ROBOT_URL") or os.environ.get("PIB_ROBOT_URL") or ""
+    ).strip().rstrip("/")
+    assert base.startswith(("http://", "https://")), (
+        "Set explicit ROBOT_URL or PIB_ROBOT_URL."
+    )
     return base
+
+
+def _open_advanced_if_closed(page) -> None:
+    if not page.locator("#advanced-details").evaluate("el => el.open"):
+        page.locator("#advanced-summary").click()
+    expect(page.locator("#voice-input-select")).to_be_visible(timeout=5000)
+    expect(page.locator("#voice-output-select")).to_be_visible(timeout=5000)
 
 
 def _launch_browser(pw):
@@ -105,18 +116,20 @@ def test_edit_personality_preserves_pib_cloud_speech_backends():
                     pid = row["personalityId"]
                     select.select_option(pid)
                     page.locator("#personality-settings-button").click()
+                    _open_advanced_if_closed(page)
                     expect(page.locator("#voice-input-select")).to_have_value(
                         cloud_id, timeout=10000
                     )
                     expect(page.locator("#voice-output-select")).to_have_value(
                         cloud_id, timeout=10000
                     )
-                    page.locator(".modal-footer button", has_text="Cancel").click()
+                    page.locator("#modal-cancel-button").click()
                     expect(page.locator(".modal-content")).to_be_hidden(timeout=10000)
 
                 # 2. Isolated fixture: verify pib.Cloud -> switch local -> Save -> switch pib.Cloud -> Save -> reload.
                 select.select_option(created_id)
                 page.locator("#personality-settings-button").click()
+                _open_advanced_if_closed(page)
                 expect(page.locator("#voice-input-select")).to_have_value(
                     cloud_id, timeout=10000
                 )
@@ -124,33 +137,32 @@ def test_edit_personality_preserves_pib_cloud_speech_backends():
                     cloud_id, timeout=10000
                 )
 
-                page.locator("#advanced-summary").click()
                 page.locator("#voice-input-select").select_option("faster-whisper")
                 page.locator("#voice-output-select").select_option("supertone")
                 with page.expect_response(
                     lambda r: r.request.method == "PUT"
                     and f"/voice-assistant/personality/{created_id}" in r.url
                 ) as put_local:
-                    page.locator(".modal-footer button", has_text="Save").click()
+                    page.locator("#modal-save-button").click()
                 assert put_local.value.status == 200
                 assert put_local.value.json()["sttEngine"] == "local_whisper"
                 assert put_local.value.json()["ttsEngine"] == "supertone"
 
                 page.locator("#personality-settings-button").click()
+                _open_advanced_if_closed(page)
                 expect(page.locator("#voice-input-select")).to_have_value(
                     "faster-whisper", timeout=10000
                 )
                 expect(page.locator("#voice-output-select")).to_have_value(
                     "supertone", timeout=10000
                 )
-                page.locator("#advanced-summary").click()
                 page.locator("#voice-input-select").select_option(cloud_id)
                 page.locator("#voice-output-select").select_option(cloud_id)
                 with page.expect_response(
                     lambda r: r.request.method == "PUT"
                     and f"/voice-assistant/personality/{created_id}" in r.url
                 ) as put_cloud:
-                    page.locator(".modal-footer button", has_text="Save").click()
+                    page.locator("#modal-save-button").click()
                 assert put_cloud.value.status == 200
                 assert put_cloud.value.json()["sttEngine"] == "cloud_whisper"
                 assert put_cloud.value.json()["ttsEngine"] == "cloud_tts"
@@ -163,13 +175,14 @@ def test_edit_personality_preserves_pib_cloud_speech_backends():
                 )
                 page.locator("#personality-select").select_option(created_id)
                 page.locator("#personality-settings-button").click()
+                _open_advanced_if_closed(page)
                 expect(page.locator("#voice-input-select")).to_have_value(
                     cloud_id, timeout=10000
                 )
                 expect(page.locator("#voice-output-select")).to_have_value(
                     cloud_id, timeout=10000
                 )
-                page.locator(".modal-footer button", has_text="Cancel").click()
+                page.locator("#modal-cancel-button").click()
             finally:
                 browser.close()
     finally:
