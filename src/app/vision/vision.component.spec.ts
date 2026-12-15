@@ -864,6 +864,39 @@ describe("VisionComponent", () => {
         expect(label.attributes["y"]).toBe("66");
     }));
 
+    it("should render a recognized face as a named box without a skeleton", fakeAsync(() => {
+        const message = detectionMessage("face_recognition_crop");
+        message.detections[0].label = "Alice";
+        message.detections[0].score = 0.87;
+        message.detections[0].keypoint_names = [];
+        message.detections[0].keypoint_x = [];
+        message.detections[0].keypoint_y = [];
+        message.detections[0].keypoint_z = [];
+
+        rosService.cameraReceiver$.next("camera-image");
+        rosService.detectionModelsReceiver$.next(["face_recognition_crop"]);
+        rosService.detectionReceiver$.next(message);
+        tick(100);
+        fixture.detectChanges();
+
+        const box = fixture.debugElement.query(By.css(".detection-box"));
+        const label = fixture.debugElement.query(By.css(".detection-label"));
+
+        expect(box.attributes["x"]).toBe("64");
+        expect(box.attributes["y"]).toBe("48");
+        expect(box.attributes["width"]).toBe("256");
+        expect(box.attributes["height"]).toBe("192");
+        expect(label.nativeElement.textContent).toContain("Alice");
+        expect(label.nativeElement.textContent.trim()).toBe("Alice 87%");
+        expect(
+            fixture.debugElement.queryAll(By.css(".detection-keypoint")).length,
+        ).toBe(0);
+        expect(
+            fixture.debugElement.queryAll(By.css(".detection-connection"))
+                .length,
+        ).toBe(0);
+    }));
+
     it("should render head-pose scalars and the Luxonis axis cross", fakeAsync(() => {
         const message = detectionMessage("head_pose_estimation_crop");
         message.detections[0].keypoint_names = [];

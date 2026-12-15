@@ -16,6 +16,7 @@ const READABLE_MODEL_NAMES: ReadonlyArray<readonly [string, string]> = [
     ["hand_tracking_fast", "Hand tracking"],
     ["emotion_recognition_crop", "Emotion recognition"],
     ["head_pose_estimation_crop", "Head pose estimation"],
+    ["face_recognition_crop", "Face recognition"],
     ["qr_code_detection_384x384", "QR-Code detection"],
 ];
 
