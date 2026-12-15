@@ -76,8 +76,8 @@
                 "tools": true,
                 "images": true,
                 "live": false,
-                "stt": false,
-                "tts": false
+                "stt": true,
+                "tts": true
             },
             "credentialRef": "provider-10"
         }
@@ -157,8 +157,8 @@
                 "tools": true,
                 "images": true,
                 "live": false,
-                "stt": false,
-                "tts": false
+                "stt": true,
+                "tts": true
             },
             "isDefault": true,
             "status": "active"
