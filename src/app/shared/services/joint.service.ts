@@ -12,7 +12,6 @@ export interface JointDTO {
     zeroRad: number;
     mechanicalMinRad: number;
     mechanicalMaxRad: number;
-    verified: boolean;
     source: string;
     variant: string;
 }
