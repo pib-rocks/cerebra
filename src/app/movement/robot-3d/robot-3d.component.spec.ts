@@ -148,7 +148,6 @@ describe("Robot3DComponent", () => {
                         zeroRad: 0,
                         mechanicalMinRad: -1.5708,
                         mechanicalMaxRad: 1.5708,
-                        verified: true,
                         source: "cad",
                         variant: "pib5advanced",
                     },

@@ -17,7 +17,6 @@ const joint = (
     zeroRad: 0,
     mechanicalMinRad: minRad,
     mechanicalMaxRad: maxRad,
-    verified: true,
     source: "cad",
     variant: "pib5advanced",
 });
