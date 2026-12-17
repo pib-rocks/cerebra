@@ -144,6 +144,12 @@ describe("model generators", () => {
         const declarations = definitions(generator);
         expect(declarations).toContain("import math");
         expect(declarations).toContain(
+            "from pib_sdk.backend import BackendClient",
+        );
+        expect(declarations).toContain(
+            "from pib_sdk.features.hand_imitation import HandImitationMapper",
+        );
+        expect(declarations).toContain(
             "from datatypes.srv import ApplyJointTrajectory",
         );
         expect(declarations).toContain(
@@ -156,6 +162,7 @@ describe("model generators", () => {
         expect(declarations).toContain("_imitate_hands_state");
         // Native joint-space radians, never legacy zero-centered centidegrees.
         expect(declarations).not.toContain("cdeg * math.pi / 18000.0");
+        expect(declarations).not.toContain("a_idx * 5000.0");
         expect(declarations).toContain("_JOINT_LIMITS_RAD");
         expect(declarations).toContain(
             '"shoulder_vertical_left": (0.0, 3.14159)',
@@ -165,9 +172,12 @@ describe("model generators", () => {
             '"upper_arm_left_rotation": (-1.5708, 1.5708)',
         );
         expect(declarations).toContain('"index_left_stretch": (0.0, 1.5708)');
+        expect(declarations).toContain('"thumb_left_stretch": (0.0, 1.5708)');
         expect(declarations).toContain(
             '"thumb_left_opposition": (0.0, 2.0944)',
         );
+        expect(declarations).toContain("mapper.map_hand(");
+        expect(declarations).toContain("roi_size");
         expect(declarations).toContain("point.positions = rads");
         expect(declarations).toContain("def _clamp_joint(name, val_rad):");
 
