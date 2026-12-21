@@ -42,7 +42,14 @@ module.exports = function (config) {
         customLaunchers: {
             NoSandbox: {
                 base: "ChromeHeadless",
-                flags: ["--no-sandbox"],
+                flags: [
+                    "--no-sandbox",
+                    // Since Chrome 137 headless needs this flag to hand out a
+                    // WebGL context from SwiftShader; without it the 3D viewer
+                    // specs die with "Error creating WebGL context" (seen with
+                    // Chrome Headless 159).
+                    "--enable-unsafe-swiftshader",
+                ],
             },
         },
         browserNoActivityTimeout: 60000,
