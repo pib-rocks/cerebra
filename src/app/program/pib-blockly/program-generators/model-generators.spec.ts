@@ -176,6 +176,20 @@ describe("model generators", () => {
         expect(declarations).toContain(
             '"thumb_left_opposition": (0.0, 2.0944)',
         );
+        // The left arm rotation joints drive the mirror image of the right arm:
+        // measured on the robot, both need the negative sign.
+        expect(declarations).toContain(
+            'targets["lower_arm_left_rotation"] = -9000.0 * cdeg_to_rad',
+        );
+        expect(declarations).not.toContain(
+            'targets["lower_arm_left_rotation"] = 9000.0 * cdeg_to_rad',
+        );
+        expect(declarations).toContain(
+            'targets["upper_arm_left_rotation"] = (\n                        -0.5 * sh_h',
+        );
+        expect(declarations).not.toContain(
+            'targets["upper_arm_left_rotation"] = (\n                        0.5 * sh_h',
+        );
         expect(declarations).toContain("mapper.map_hand(");
         expect(declarations).toContain("roi_size");
         expect(declarations).toContain("point.positions = rads");
